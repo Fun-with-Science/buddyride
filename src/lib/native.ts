@@ -125,3 +125,34 @@ export async function startNativeWake(language: string, onHeard: (text: string, 
     await WakeWord.stop().catch(() => {});
   };
 }
+
+/* ---------------- SMS and calls straight from the app (Android) ---------------- */
+
+type MessengerPlugin = {
+  sendSms(o: { to: string[]; text: string }): Promise<{ sent: number; failed: string[] }>;
+  call(o: { number: string }): Promise<void>;
+  prepare(): Promise<{ sms: boolean; phone: boolean }>;
+};
+const Messenger = registerPlugin<MessengerPlugin>("Messenger");
+const isAndroid = () => isNative() && platform() === "android";
+
+export const messenger = {
+  /** Android app: sends quietly from the phone. Elsewhere: opens the phone's Messages app filled in. */
+  async sms(to: string[], text: string): Promise<{ sent: number; direct: boolean }> {
+    const nums = to.map((n) => n.replace(/[^\d+]/g, "")).filter((n) => n.length >= 6);
+    if (!nums.length) return { sent: 0, direct: false };
+    if (isAndroid()) {
+      const r = await Messenger.sendSms({ to: nums, text });
+      return { sent: r.sent, direct: true };
+    }
+    window.location.href = `sms:${nums.join(",")}?&body=${encodeURIComponent(text)}`;
+    return { sent: nums.length, direct: false };
+  },
+  /** Android app: calls straight away. Elsewhere: opens the dialer. */
+  async call(number: string) {
+    const n = number.replace(/[^\d+]/g, "");
+    if (isAndroid()) return Messenger.call({ number: n });
+    window.location.href = `tel:${n}`;
+  },
+  prepare: () => (isAndroid() ? Messenger.prepare().catch(() => ({ sms: false, phone: false })) : Promise.resolve({ sms: false, phone: false })),
+};

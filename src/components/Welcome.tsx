@@ -7,6 +7,7 @@ import { Orb } from "./Depth";
 import { Icon } from "./Icon";
 import { supabase } from "@/lib/supabase";
 import { requestMotionPermission } from "@/hooks/usePhoneMode";
+import { isNative, messenger } from "@/lib/native";
 import type { EmergencyContact } from "@/lib/types";
 import { DEFAULT_VOICE, playPreview, stopPreview, VOICES } from "@/lib/voices";
 
@@ -150,7 +151,7 @@ export function Onboarding() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
-  const [perm, setPerm] = useState({ location: false, mic: false, motion: false });
+  const [perm, setPerm] = useState({ location: false, mic: false, motion: false, sms: false });
 
   const set = (p: Partial<OnboardingData>) => setD((x) => ({ ...x, ...p }));
   const setC = (i: number, p: Partial<EmergencyContact>) => setD((x) => ({ ...x, contacts: x.contacts.map((c, j) => (j === i ? { ...c, ...p } : c)) }));
@@ -187,6 +188,11 @@ export function Onboarding() {
   const allowMotion = async () => {
     const ok = await requestMotionPermission();
     setPerm((p) => ({ ...p, motion: ok }));
+  };
+
+  const allowSms = async () => {
+    const r = await messenger.prepare();
+    setPerm((p) => ({ ...p, sms: r.sms && r.phone }));
   };
 
   const finish = async () => {
@@ -304,6 +310,7 @@ export function Onboarding() {
                 { k: "location" as const, t: "Location", s: "Navigation, and telling your family where you are", f: allowLocation },
                 { k: "mic" as const, t: "Microphone", s: `So you can say “Hey ${d.companionName || "Ridey"}” while riding`, f: allowMic },
                 { k: "motion" as const, t: "Motion sensors", s: "To notice if your bike falls over", f: allowMotion },
+                ...(isNative() ? [{ k: "sms" as const, t: "SMS & calls", s: "So a crash alert texts your family instantly, and you can say “call Mom”", f: allowSms }] : []),
               ].map((r, i) => (
                 <div key={r.k} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 10px", borderTop: i ? "1px solid rgba(60,60,67,.1)" : undefined }}>
                   <span style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>

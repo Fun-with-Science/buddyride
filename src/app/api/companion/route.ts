@@ -40,9 +40,9 @@ const TOOLS: Anthropic.Tool[] = [
     input_schema: { type: "object", properties: { name: { type: "string" } }, required: ["name"], additionalProperties: false },
   },
   {
-    name: "send_whatsapp",
-    description: "Send a WhatsApp message to a saved contact. Set share_location true to add the rider's live location.",
-    input_schema: { type: "object", properties: { name: { type: "string" }, text: { type: "string" }, share_location: { type: "boolean" } }, required: ["name", "text"], additionalProperties: false },
+    name: "send_message",
+    description: "Message a saved contact. Default is an SMS sent straight from the phone inside the app (no app switch). Use via \"whatsapp\" only if the rider asks for WhatsApp; that opens WhatsApp with the message ready. Set share_location true to add the rider's live location.",
+    input_schema: { type: "object", properties: { name: { type: "string" }, text: { type: "string" }, share_location: { type: "boolean" }, via: { type: "string", enum: ["sms", "whatsapp"] } }, required: ["name", "text"], additionalProperties: false },
   },
   { name: "get_weather", description: "Current weather and rain chance for the next 3 hours where the rider is.", input_schema: { type: "object", properties: {}, additionalProperties: false } },
   {
@@ -81,7 +81,8 @@ What you do:
 - Do what the rider asks right away with your tools; don't ask permission for obvious things. "Nearest petrol pump", "I need fuel", "take me to a hospital" mean navigate_to_nearest straight away. Navigation always starts from the rider's live location.
 - Only say something worked if the tool result says so. If it failed, say so simply and offer one next step.
 - Safety first. Never ask the rider to look at or type on the phone while riding. If they say they crashed, are hurt, dizzy or need help, call trigger_sos at once.
-- If you really can't tell what they want, ask one short question.
+- The rider's words come from phone speech recognition and can be misheard (Indian accent, Hinglish, wind and engine noise). Work out the most likely meaning from context and act on it; e.g. "nearest pet roll pump" means petrol pump, "call mama" may mean the contact Mom. Only ask a short question if two very different actions are equally likely.
+- Messages: send them with send_message (an SMS from inside the app) unless the rider says WhatsApp.
 
 Messages that start with [event] come from the app, not the rider:
 - ride_started: greet them in one line and ask how they're feeling today.
@@ -150,14 +151,19 @@ async function runTool(name: string, input: Record<string, unknown>, c: Companio
         actions.push({ type: "call", name: who.name, phone: who.phone });
         return { text: `Calling ${who.name}.` };
       }
-      case "send_whatsapp": {
-        if (!c.connectors.whatsapp) return { text: "WhatsApp is turned off in Settings.", error: true };
+      case "send_message": {
         const who = findContact(c, str("name"));
-        if (!who) return { text: `No saved contact matches "${str("name")}".`, error: true };
+        if (!who) return { text: `No saved contact matches "${str("name")}". Saved: ${c.contacts.map((x) => `${x.name} (${x.relation})`).join(", ") || "none"}.`, error: true };
+        if (!who.phone) return { text: `${who.name} has no phone number saved. Ask the rider to add it in Account.`, error: true };
         let text = str("text");
         if (input.share_location && here) text += ` My location: https://maps.google.com/?q=${here.lat.toFixed(5)},${here.lng.toFixed(5)}`;
-        actions.push({ type: "whatsapp", name: who.name, phone: who.phone, text });
-        return { text: who.phone ? `WhatsApp opened with the message to ${who.name}; the rider taps send.` : `WhatsApp opened with the message; ${who.name} has no saved number, so the rider picks the chat.` };
+        if (str("via") === "whatsapp") {
+          if (!c.connectors.whatsapp) return { text: "WhatsApp is turned off in Settings.", error: true };
+          actions.push({ type: "whatsapp", name: who.name, phone: who.phone, text });
+          return { text: `WhatsApp opened with the message to ${who.name}; the rider taps send.` };
+        }
+        actions.push({ type: "sms", name: who.name, phone: who.phone, text });
+        return { text: `SMS sent to ${who.name} from the phone.` };
       }
       case "get_weather": {
         if (!c.connectors.weather) return { text: "Weather is turned off in Settings.", error: true };

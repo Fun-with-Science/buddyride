@@ -11,6 +11,7 @@ import { SOS_COUNTDOWN_S } from "@/lib/profile";
 import { useApp } from "@/components/AppProvider";
 import type { Incident, VoiceCheck } from "@/lib/types";
 import { api, publicUrl } from "@/lib/api";
+import { messenger } from "@/lib/native";
 
 type Phase = "counting" | "sending" | "sent" | "safe";
 
@@ -71,6 +72,14 @@ function CrashScreen() {
         if (!r.ok) throw new Error(j.error || "Server refused the alert");
         setIncident(j.incident);
         setPhase("sent");
+        // Text every emergency contact straight from the phone (works on a weak signal too).
+        const phones = RIDER.contacts.map((c) => c.phone).filter(Boolean);
+        if (phones.length && loc) {
+          const msg = `BuddyRide SOS: ${RIDER.name || "A rider"} may have crashed${app.place ? ` near ${app.place}` : ""}. Location: https://maps.google.com/?q=${loc.lat.toFixed(5)},${loc.lng.toFixed(5)} Live tracking: ${publicUrl(`/track?id=${j.incident.id}`)}`;
+          messenger.sms(phones, msg)
+            .then((s) => { if (s.direct) app.notify({ kind: "alert", title: `SOS texted to ${s.sent} contact${s.sent === 1 ? "" : "s"}`, body: msg }); })
+            .catch(() => {});
+        }
         app.notify({ kind: "alert", title: "SOS sent", body: `Family and nearby hospitals were alerted. Tracking link: /track?id=${j.incident.id}`, href: `/track?id=${j.incident.id}` });
         navigator.vibrate?.([80, 60, 80]);
       } catch (e) {

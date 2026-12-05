@@ -8,8 +8,9 @@ import { supabase, supabaseReady } from "@/lib/supabase";
 import { addRide, listRides, loadAccount, saveContacts, saveProfile, type RideRow } from "@/lib/account";
 import type { RiderProfile } from "@/lib/types";
 import type { ChatTurn, CompanionAction, CompanionContext, CompanionReply, LatLng, NavRoute } from "@/lib/companion-types";
-import { crashGuard, hasNativeCrashGuard, hasNativeWakeWord, installNativeLinks, nativeRecognizer, startNativeWake, type Rec } from "@/lib/native";
+import { crashGuard, hasNativeCrashGuard, hasNativeWakeWord, installNativeLinks, messenger, nativeRecognizer, startNativeWake, type Rec } from "@/lib/native";
 import { hasRideVoice, onRideHeard, pauseRideVoice, resumeRideVoice } from "@/lib/rideVoice";
+import { matchWake } from "@/lib/wake";
 import { spotifyCommand, spotifyConnected, spotifyNowPlaying, spotifyPlaySearch } from "@/lib/spotify";
 import { api } from "@/lib/api";
 
@@ -458,6 +459,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const speak = useCallback(async (text: string) => {
     if (!prefs.speak || !text) return;
+    audioRef.current?.pause();
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
     setCState("speaking");
     const music = playerRef.current;
     if (music && !music.paused) music.volume = 0.25;
@@ -472,6 +475,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       let started = false;
       a.onplaying = () => { started = true; };
       a.onended = () => resolve(true);
+      a.onpause = () => resolve(true); // stopped because a newer answer started
       a.onerror = () => resolve(started);
       a.play().catch(() => resolve(false));
     });
@@ -495,13 +499,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         case "navigate":
           setNavState(a.route);
           setNavStep(0);
+          // Do it, don't just talk about it: close the chat and show the route.
+          setOpen(false);
           setTab("map");
+          if (window.location.pathname !== "/") router.push("/");
           notify({ kind: "companion", title: `Navigating to ${a.route.destination}`, body: `${(a.route.distanceM / 1000).toFixed(1)} km · about ${Math.round(a.route.durationS / 60)} min` });
           break;
         case "stop_navigation":
           setNavState(null);
           break;
         case "play_music":
+          setOpen(false);
           if (a.app === "youtube") {
             window.open(ytFull(a.query), "_blank", "noopener");
             notify({ kind: "companion", title: "Opened YouTube Music", body: a.query });
@@ -522,8 +530,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           media(a.command);
           break;
         case "call":
-          notify({ kind: "companion", title: `Called ${a.name}`, body: a.phone });
-          window.location.href = `tel:${a.phone.replace(/[^\d+]/g, "")}`;
+          notify({ kind: "companion", title: `Calling ${a.name}`, body: a.phone });
+          setOpen(false);
+          messenger.call(a.phone).catch(() => { window.location.href = `tel:${a.phone.replace(/[^\d+]/g, "")}`; });
+          break;
+        case "sms":
+          messenger.sms([a.phone], a.text)
+            .then((r) => notify({ kind: "companion", title: r.direct ? `Message sent to ${a.name}` : `Message to ${a.name}`, body: a.text }))
+            .catch(() => notify({ kind: "alert", title: `Couldn't text ${a.name}`, body: "Allow SMS for BuddyRide in the phone's settings." }));
           break;
         case "whatsapp": {
           const digits = a.phone.replace(/\D/g, "");
@@ -536,6 +550,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           router.push(`/crash?voice=1&reason=${encodeURIComponent(a.reason)}`);
           break;
         case "open":
+          setOpen(false);
           if (a.screen === "settings") router.push("/settings");
           else if (a.screen === "notifications") setNoticesOpen(true);
           else setTab(a.screen as TabKey);
@@ -563,9 +578,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localTime: new Date().toLocaleString("en-IN", { weekday: "long", hour: "numeric", minute: "2-digit" }),
   }), [riding, rideStart, here, hereKnown, place, prefs.callMe, prefs.companionName, profile.contacts, connectors, nowPlaying, nav]);
 
+  // The latest question wins: asking again stops the old voice and drops the old answer,
+  // so two replies never talk over each other.
+  const askSeq = useRef(0);
+  const askCtrl = useRef<AbortController | null>(null);
+  const askingUser = useRef(false);
   const ask = useCallback(async (text: string, opts?: { event?: boolean }) => {
     const t = text.trim();
-    if (!t || busy.current) return;
+    if (!t) return;
+    // App events (ride started, check-ins) never interrupt the rider's own question.
+    if (opts?.event && askingUser.current) return;
+    const mine = ++askSeq.current;
+    askCtrl.current?.abort();
+    const ctrl = new AbortController();
+    askCtrl.current = ctrl;
+    audioRef.current?.pause();
+    audioRef.current = null;
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    askingUser.current = !opts?.event;
     busy.current = true;
     const userMsg: ChatMsg = { id: uid(), role: "user", text: t, event: opts?.event };
     const history = [...msgsRef.current, userMsg];
@@ -577,19 +607,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: history.map(({ role, text }) => ({ role, text })), context: buildContext() }),
+        signal: ctrl.signal,
       });
       const j = (await r.json()) as CompanionReply & { error?: string };
+      if (mine !== askSeq.current) return; // a newer question took over
       const reply = j.reply || j.error || "Sorry, I didn't catch that.";
       setMessages((m) => [...m, { id: uid(), role: "assistant", text: reply, error: !r.ok }]);
       if (opts?.event) notify({ kind: "companion", title: `${prefs.companionName} checked in`, body: reply });
       busy.current = false;
       await runActions(j.actions ?? []);
+      if (mine !== askSeq.current) return;
       await speak(reply);
     } catch {
+      if (mine !== askSeq.current || ctrl.signal.aborted) return;
       setMessages((m) => [...m, { id: uid(), role: "assistant", text: "I can't reach the internet right now.", error: true }]);
       busy.current = false;
+    } finally {
+      if (mine === askSeq.current) askingUser.current = false;
     }
-    setCState((s) => (s === "thinking" ? "idle" : s));
+    if (mine === askSeq.current) setCState((s) => (s === "thinking" ? "idle" : s));
   }, [buildContext, notify, prefs.companionName, runActions, speak]);
 
   // ---------------------------------------------------------- listening (push to talk)
@@ -654,9 +690,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const active = authStatus === "ready" && prefs.handsFree && cState === "idle" && !open;
     if (!active) { setWakeListening(false); return; }
-    const names = Array.from(new Set([prefs.companionName.toLowerCase(), "ridey", "ready", "riddy", "ridy", "rydee", "righty", "rider", "ryder", "raider", "buddy ?ride", "buddy"]))
-      .map((n) => n.replace(/[^a-z ?]/g, "")).filter(Boolean).join("|");
-    const wake = new RegExp(String.raw`\b(?:hey|hi|ok|okay|hay)\s+(?:${names})\b[,.!?]?\s*(.*)`, "i");
+    const name = prefs.companionName;
     let done = false;
     let lastPartial = 0;
     let wakeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -684,29 +718,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       unlockAudio();
       askRef.current(command);
     };
-    // Every phrase the microphone hears, from whichever listener is running.
+    // Every phrase the microphone hears, from whichever listener is running. Phones keep
+    // listening a while after you stop talking, so once the words stop changing for about a
+    // second we act on them instead of waiting for the phone to finish.
+    let settle: ReturnType<typeof setTimeout> | undefined;
     const heard = (text: string, final: boolean, stop: () => Promise<void> | void) => {
       if (done || !text) return;
+      clearTimeout(settle);
       if (hotUntil > Date.now()) {
         setInterim(text);
-        if (final && text.trim()) {
-          const m = text.match(wake);
-          fire(m ? (m[1]?.trim() ?? "") : text.trim(), stop);
-        }
+        hotUntil = Date.now() + 7000; // still talking: keep the window open
+        const go = () => fire(matchWake(text, name) ?? text.trim(), stop);
+        if (final) go();
+        else settle = setTimeout(go, 1100);
         return;
       }
-      const m = text.match(wake);
-      if (!m) return;
+      const command = matchWake(text, name);
+      if (command === null) return;
       clearTimeout(wakeTimer);
-      const command = m[1]?.trim() ?? "";
-      if (final) fire(command, stop);
-      // Heard the name mid-phrase: if the rider pauses, start listening for the command.
-      else {
-        lastPartial = Date.now();
-        wakeTimer = setTimeout(() => { if (!done && hotUntil < Date.now() && Date.now() - lastPartial >= 800) goHot(); }, 850);
+      if (final) { fire(command, stop); return; }
+      lastPartial = Date.now();
+      if (command) {
+        // "Hey Ridey, take me home" as one phrase: run it when the rider stops talking.
+        setWakeHot(true);
+        setInterim(command);
+        settle = setTimeout(() => fire(command, stop), 1100);
+      } else {
+        // Just the name so far: if the rider pauses, chime and listen for the request.
+        wakeTimer = setTimeout(() => { if (!done && hotUntil < Date.now() && Date.now() - lastPartial >= 750) goHot(); }, 800);
       }
     };
-    const cleanupHot = () => { clearTimeout(wakeTimer); clearTimeout(hotTimer); setWakeHot(false); };
+    const cleanupHot = () => { clearTimeout(wakeTimer); clearTimeout(hotTimer); clearTimeout(settle); setWakeHot(false); };
 
     // Android app during a ride: the ride service listens, even with the screen off.
     if (riding && hasRideVoice()) {

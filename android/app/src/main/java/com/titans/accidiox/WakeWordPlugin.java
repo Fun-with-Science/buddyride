@@ -132,8 +132,14 @@ public class WakeWordPlugin extends Plugin implements RecognitionListener {
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+        // Longer rounds = fewer restarts, so the start of "Hey Ridey" isn't cut off. The app reads
+        // partial results, so it doesn't have to wait for the round to end.
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 6000L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
         try {
+            CrashGuardService.BeepMute.guardStart(getContext());
             recognizer.startListening(i);
         } catch (Exception e) {
             again(800);
@@ -180,7 +186,7 @@ public class WakeWordPlugin extends Plugin implements RecognitionListener {
         again(busy ? 900 : error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_SERVER ? 3000 : 120);
     }
 
-    @Override public void onReadyForSpeech(Bundle params) {}
+    @Override public void onReadyForSpeech(Bundle params) { CrashGuardService.BeepMute.guardEnd(getContext()); }
     @Override public void onBeginningOfSpeech() {}
     @Override public void onRmsChanged(float rmsdB) {}
     @Override public void onBufferReceived(byte[] buffer) {}

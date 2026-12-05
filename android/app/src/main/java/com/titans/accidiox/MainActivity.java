@@ -13,6 +13,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CrashGuardPlugin.class);
         // "Hey Ridey" wake word while the app is open.
         registerPlugin(WakeWordPlugin.class);
+        // SMS and phone calls straight from the app (crash alerts, "call Mom").
+        registerPlugin(MessengerPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Keep the page's renderer process important even when the app is not on screen, so

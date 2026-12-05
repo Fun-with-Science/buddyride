@@ -28,6 +28,7 @@ export type CompanionAction =
   | { type: "media"; command: "pause" | "resume" | "next" | "previous" | "stop" }
   | { type: "call"; name: string; phone: string }
   | { type: "whatsapp"; name: string; phone: string; text: string }
+  | { type: "sms"; name: string; phone: string; text: string }
   | { type: "sos"; reason: string }
   | { type: "open"; screen: "settings" | "notifications" | "family" | "account" | "map" | "rides" | "home" };
 

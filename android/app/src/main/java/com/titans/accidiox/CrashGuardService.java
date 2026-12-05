@@ -293,7 +293,13 @@ public class CrashGuardService extends Service implements SensorEventListener, R
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
             i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+            // Longer rounds = fewer restarts, so the start of "Hey Ridey" isn't cut off. The app reads
+            // partial results, so it doesn't have to wait for the round to end.
+            i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 6000L);
+            i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L);
+            i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
             i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+            BeepMute.guardStart(this);
             recognizer.startListening(i);
         } catch (Exception e) {
             again(800);
@@ -344,7 +350,7 @@ public class CrashGuardService extends Service implements SensorEventListener, R
         again(delay);
     }
 
-    @Override public void onReadyForSpeech(Bundle params) {}
+    @Override public void onReadyForSpeech(Bundle params) { BeepMute.guardEnd(this); }
     @Override public void onBeginningOfSpeech() {}
     @Override public void onRmsChanged(float rmsdB) {}
     @Override public void onBufferReceived(byte[] buffer) {}
@@ -363,6 +369,32 @@ public class CrashGuardService extends Service implements SensorEventListener, R
      * service and WakeWordPlugin so neither un-mutes while the other is still listening.
      */
     static final class BeepMute {
+        // Some phones play the "mic open" tone on the media stream. Mute it for the moment the
+        // recognizer starts, but only when no music is playing, and give it back right after.
+        private static boolean mediaMuted = false;
+        private static final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+
+        static synchronized void guardStart(Context c) {
+            AudioManager a = (AudioManager) c.getApplicationContext().getSystemService(Context.AUDIO_SERVICE);
+            if (a == null || mediaMuted || a.isMusicActive()) return;
+            try {
+                if (!a.isStreamMute(AudioManager.STREAM_MUSIC)) {
+                    a.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0);
+                    mediaMuted = true;
+                    final Context app = c.getApplicationContext();
+                    h.postDelayed(() -> guardEnd(app), 900);
+                }
+            } catch (SecurityException ignored) {}
+        }
+
+        static synchronized void guardEnd(Context c) {
+            if (!mediaMuted) return;
+            AudioManager a = (AudioManager) c.getApplicationContext().getSystemService(Context.AUDIO_SERVICE);
+            if (a == null) return;
+            try { a.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (SecurityException ignored) {}
+            mediaMuted = false;
+        }
+
         private static final int[] STREAMS = { AudioManager.STREAM_SYSTEM, AudioManager.STREAM_NOTIFICATION };
         private static final Set<Object> owners = new HashSet<>();
         private static final Set<Integer> mutedByUs = new HashSet<>();
