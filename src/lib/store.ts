@@ -1,65 +1,35 @@
+import "server-only";
 import { randomUUID } from "node:crypto";
 import { buildTraumaSummary } from "./summary";
 import type { Incident, IncidentAction, RiderProfile, VoiceCheck } from "./types";
 
 /**
- * Incident store.
- * - On a laptop: kept in memory, shared by every API route, reset on restart.
- * - Hosted (Vercel): each request may run on a fresh server, so incidents are saved in
- *   Redis (Upstash, added from Vercel → Storage). Its REST URL and token arrive as env vars.
+ * Crash incidents (real alerts only, no samples).
+ * - Supabase table public.incidents when SUPABASE_SECRET_KEY is set (server only; riders
+ *   can't read it, row-level security has no policies for them).
+ * - Otherwise Redis (Upstash) when its REST URL and token are set.
+ * - Otherwise memory, which is fine on a laptop and resets on restart.
  */
+const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SB_KEY = process.env.SUPABASE_SECRET_KEY;
+const useSupabase = !!(SB_URL && SB_KEY);
+
+async function sb(path: string, init?: RequestInit) {
+  const r = await fetch(`${SB_URL}/rest/v1/${path}`, {
+    ...init,
+    headers: { apikey: SB_KEY!, "Content-Type": "application/json", ...(init?.headers || {}) },
+    cache: "no-store",
+  });
+  if (!r.ok) throw new Error(`Database answered ${r.status}`);
+  return r.status === 204 ? null : r.json();
+}
+
 type Store = { incidents: Map<string, Incident> };
-const g = globalThis as unknown as { __accidioxStore?: Store };
-
-function minutesAgo(min: number) {
-  return new Date(Date.now() - min * 60_000).toISOString();
-}
-
-function seed(): Map<string, Incident> {
-  const m = new Map<string, Incident>();
-  const base = {
-    contact: { name: "Family", relation: "Contact", phone: "" },
-    lat: 12.87,
-    lng: 74.85,
-    tiltDeg: 88,
-    heldSeconds: 10,
-    passedBy: [],
-    summary: "",
-    prepare: [],
-    severity: "medium" as const,
-  };
-  const priya: Incident = {
-    ...base,
-    id: "sample-priya",
-    sample: true,
-    rider: { name: "Priya Nayak", initials: "PN", age: 31, bloodGroup: "O+", allergies: "Penicillin", conditions: "None reported" },
-    place: "Kadri, Mangaluru",
-    distanceKm: 3.4,
-    voiceCheck: "help",
-    createdAt: minutesAgo(18),
-    status: "enroute",
-    hospital: { name: "District Hospital", etaMin: 9, acceptedAt: minutesAgo(17) },
-    timeline: [{ at: minutesAgo(18), label: "SOS sent" }, { at: minutesAgo(17), label: "Accepted by District Hospital" }],
-  };
-  const arjun: Incident = {
-    ...base,
-    id: "sample-arjun",
-    sample: true,
-    rider: { name: "Arjun Kamath", initials: "AK", age: 27, bloodGroup: "A+", allergies: "None reported", conditions: "None reported" },
-    place: "Lalbagh, Mangaluru",
-    distanceKm: 1.2,
-    voiceCheck: "safe",
-    createdAt: minutesAgo(62),
-    status: "cancelled",
-    timeline: [{ at: minutesAgo(62), label: "Crash detected" }, { at: minutesAgo(62), label: "Cancelled by rider · “I’m safe”" }],
-  };
-  for (const i of [priya, arjun]) m.set(i.id, { ...i, ...buildTraumaSummary(i) });
-  return m;
-}
+const g = globalThis as unknown as { __buddyrideStore?: Store };
 
 const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-const KEY = "accidiox:incidents";
+const KEY = "buddyride:incidents";
 
 async function redis(cmd: (string | number)[]) {
   const r = await fetch(REDIS_URL!, {
@@ -74,26 +44,45 @@ async function redis(cmd: (string | number)[]) {
 
 async function load(): Promise<Map<string, Incident>> {
   if (!REDIS_URL || !REDIS_TOKEN) {
-    if (!g.__accidioxStore) g.__accidioxStore = { incidents: seed() };
-    return g.__accidioxStore.incidents;
+    if (!g.__buddyrideStore) g.__buddyrideStore = { incidents: new Map() };
+    return g.__buddyrideStore.incidents;
   }
   const raw = (await redis(["GET", KEY])) as string | null;
-  if (!raw) return seed();
+  if (!raw) return new Map();
   return new Map((JSON.parse(raw) as Incident[]).map((i) => [i.id, i]));
 }
 
-async function save(m: Map<string, Incident>) {
+async function saveAll(m: Map<string, Incident>) {
   if (!REDIS_URL || !REDIS_TOKEN) return;
-  // Keep the newest 100 and let the whole list expire after 7 days of quiet.
   const list = [...m.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 100);
   await redis(["SET", KEY, JSON.stringify(list), "EX", 7 * 24 * 3600]);
 }
 
+async function put(i: Incident, userId?: string) {
+  if (useSupabase) {
+    const row: Record<string, unknown> = { id: i.id, status: i.status, data: i };
+    if (userId) row.user_id = userId;
+    await sb("incidents?on_conflict=id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(row) });
+    return;
+  }
+  const m = await load();
+  m.set(i.id, i);
+  await saveAll(m);
+}
+
 export async function listIncidents(): Promise<Incident[]> {
+  if (useSupabase) {
+    const rows = (await sb("incidents?select=data&order=created_at.desc&limit=100")) as { data: Incident }[];
+    return rows.map((r) => r.data);
+  }
   return [...(await load()).values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function getIncident(id: string): Promise<Incident | undefined> {
+  if (useSupabase) {
+    const rows = (await sb(`incidents?select=data&id=eq.${encodeURIComponent(id)}&limit=1`)) as { data: Incident }[];
+    return rows[0]?.data;
+  }
   return (await load()).get(id);
 }
 
@@ -121,25 +110,22 @@ export async function createIncident(input: NewIncidentInput): Promise<Incident>
     id: randomUUID().slice(0, 8),
     ...draft,
     ...buildTraumaSummary(draft),
-    contact: contacts[0],
+    contact: contacts[0] ?? { name: "No family contact added", relation: "", phone: "" },
     lat: input.lat,
     lng: input.lng,
     place: input.place,
-    distanceKm: 2.1,
+    distanceKm: 0,
     createdAt: now,
     status: "sos",
     passedBy: [],
     timeline: [{ at: now, label: input.voiceCheck === "help" ? "SOS sent · rider asked for help" : "SOS sent · no reply to voice check" }],
   };
-  const m = await load();
-  m.set(incident.id, incident);
-  await save(m);
+  await put(incident, /^[0-9a-f-]{36}$/.test(input.rider.id) ? input.rider.id : undefined);
   return incident;
 }
 
 export async function applyAction(id: string, a: IncidentAction): Promise<Incident | { error: string }> {
-  const m = await load();
-  const i = m.get(id);
+  const i = await getIncident(id);
   if (!i) return { error: "Incident not found" };
   const now = new Date().toISOString();
 
@@ -166,6 +152,6 @@ export async function applyAction(id: string, a: IncidentAction): Promise<Incide
       i.timeline.push({ at: now, label: "Cancelled by rider" });
       break;
   }
-  await save(m);
+  await put(i);
   return i;
 }

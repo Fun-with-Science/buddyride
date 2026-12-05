@@ -28,11 +28,12 @@
 
         </activity>
 
-        <!-- Background crash detection while riding (sensor + alarm notification). -->
+        <!-- Background crash detection while riding (sensor + alarm notification), and the
+             "Hey Ridey" voice loop for the ride (microphone, started from the open app). -->
         <service
             android:name=".CrashGuardService"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse|microphone">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Crash detection for motorcycle riders: watches the motion sensor during a ride and alerts family after a fall." />
@@ -61,6 +62,8 @@
     <!-- Crash detection keeps running with the screen off, and raises an alarm notification -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- "Hey Ridey" keeps listening during a ride with the screen off -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />

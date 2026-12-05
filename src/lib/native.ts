@@ -31,7 +31,7 @@ export function installNativeLinks() {
 
 type CrashInfo = { tiltDeg: number; heldSeconds: number };
 type CrashGuardPlugin = {
-  start(o: { tiltDeg: number; recoveryDeg: number; holdMs: number; rider: string }): Promise<void>;
+  start(o: { tiltDeg: number; recoveryDeg: number; holdMs: number; rider: string; voice?: boolean; language?: string }): Promise<unknown>;
   stop(): Promise<void>;
   addListener(ev: "crash", cb: (d: CrashInfo) => void): Promise<PluginListenerHandle>;
 };
@@ -41,7 +41,7 @@ const CrashGuard = registerPlugin<CrashGuardPlugin>("CrashGuard");
 export const hasNativeCrashGuard = () => isNative() && platform() === "android";
 
 export const crashGuard = {
-  start: (o: { tiltDeg: number; recoveryDeg: number; holdMs: number; rider: string }) =>
+  start: (o: { tiltDeg: number; recoveryDeg: number; holdMs: number; rider: string; voice?: boolean; language?: string }) =>
     hasNativeCrashGuard() ? CrashGuard.start(o).catch(() => {}) : Promise.resolve(),
   stop: () => (hasNativeCrashGuard() ? CrashGuard.stop().catch(() => {}) : Promise.resolve()),
   onCrash: (cb: (d: CrashInfo) => void) => (hasNativeCrashGuard() ? CrashGuard.addListener("crash", cb) : null),

@@ -190,3 +190,15 @@ export async function nearby(kind: string, at: LatLng) {
     .sort((a, b) => a.distanceM - b.distanceM)
     .slice(0, 3);
 }
+
+/** Short name of where the rider is ("Zoo Road, Guwahati"), for the header and ride history. */
+export async function placeName(at: LatLng): Promise<{ short: string; area: string; city: string; state: string }> {
+  const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&addressdetails=1&lat=${at.lat}&lon=${at.lng}`;
+  const r = await getJson<{ address?: Record<string, string>; display_name?: string }>(url, undefined, 7000);
+  const a = r.address ?? {};
+  const area = a.neighbourhood || a.suburb || a.road || a.quarter || a.village || a.hamlet || "";
+  const city = a.city || a.town || a.city_district || a.municipality || a.county || a.state_district || "";
+  const state = a.state || "";
+  const short = [area, city].filter(Boolean).filter((x, i, l) => l.indexOf(x) === i).join(", ") || city || state || (r.display_name ?? "").split(",").slice(0, 2).join(",");
+  return { short, area, city, state };
+}

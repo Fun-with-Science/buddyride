@@ -8,6 +8,9 @@ import type { LatLng, NavRoute } from "@/lib/companion-types";
 /** Pulsing blue dot: where the rider is right now. */
 const meIcon = L.divIcon({ className: "", iconSize: [22, 22], iconAnchor: [11, 11], html: `<div class="me-dot"></div>` });
 
+/** A crash site: pulsing red dot. */
+const crashIcon = L.divIcon({ className: "", iconSize: [24, 24], iconAnchor: [12, 12], html: `<div class="crash-dot"></div>` });
+
 /** Start of a route when it isn't the rider's own position (a chosen pickup point). */
 const pickupIcon = L.divIcon({
   className: "",
@@ -37,10 +40,12 @@ type Props = {
   recenter?: number;
   /** Room taken by panels over the map, so a route is framed in the open part. */
   inset?: { top: number; bottom: number };
+  /** What the main dot means: the rider here and now, or a crash site. */
+  marker?: "me" | "crash";
 };
 
 /** Real street map (OpenStreetMap) with the rider, pickup, route and destination. */
-export default function LiveMap({ here, route, height, pickup = null, interactive = true, zoom = 15, recenter = 0, inset = { top: 40, bottom: 40 } }: Props) {
+export default function LiveMap({ here, route, height, pickup = null, interactive = true, zoom = 15, recenter = 0, inset = { top: 40, bottom: 40 }, marker = "me" }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const me = useRef<L.Marker | null>(null);
@@ -66,7 +71,7 @@ export default function LiveMap({ here, route, height, pickup = null, interactiv
       maxZoom: 19,
       attribution: "&copy; OpenStreetMap contributors",
     }).addTo(m);
-    me.current = L.marker([here.lat, here.lng], { icon: meIcon, zIndexOffset: 1000, interactive: false }).addTo(m);
+    me.current = L.marker([here.lat, here.lng], { icon: marker === "crash" ? crashIcon : meIcon, zIndexOffset: 1000, interactive: false }).addTo(m);
     layer.current = L.layerGroup().addTo(m);
     // Once the rider drags the map, stop pulling it back to them until they tap "locate".
     m.on("dragstart", () => { follow.current = false; });
@@ -84,8 +89,9 @@ export default function LiveMap({ here, route, height, pickup = null, interactiv
 
   useEffect(() => {
     me.current?.setLatLng([here.lat, here.lng]);
-    if (!route && follow.current) map.current?.panTo([here.lat, here.lng], { animate: true });
-  }, [here, route]);
+    if (!route && follow.current) map.current?.setView([here.lat, here.lng], Math.max(map.current.getZoom(), zoom), { animate: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [here.lat, here.lng, route]);
 
   useEffect(() => {
     if (!recenter) return;

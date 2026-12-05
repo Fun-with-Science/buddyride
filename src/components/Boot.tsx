@@ -22,7 +22,7 @@ export function Boot() {
       return () => clearTimeout(t);
     }
     const started = performance.now();
-    const ready = () => { t = setTimeout(leave, Math.max(0, 1300 - (performance.now() - started))); };
+    const ready = () => { t = setTimeout(leave, Math.max(0, 650 - (performance.now() - started))); };
     if (document.readyState === "complete") ready();
     else window.addEventListener("load", ready, { once: true });
     return () => { clearTimeout(t); window.removeEventListener("load", ready); };

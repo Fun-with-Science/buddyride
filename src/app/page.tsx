@@ -126,7 +126,7 @@ function Header({ floating = true }: { floating?: boolean }) {
       {!island && (
         <span className="glass" style={{ display: "inline-flex", alignItems: "center", gap: 7, height: 42, padding: "0 14px 0 11px", borderRadius: 999, fontSize: 13, fontWeight: 500 }}>
           <Icon name="pin" size={16} stroke={1.9} color="var(--accent)" />
-          Bejai, Mangaluru
+          <span style={{ maxWidth: 170, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{app.place || (app.hereKnown ? "Finding place…" : app.geoError ?? "Locating…")}</span>
         </span>
       )}
       <button type="button" onClick={() => app.setNoticesOpen(true)} className="glass press icon-btn" aria-label={`Notifications, ${app.unread} unread`} aria-haspopup="dialog" style={{ position: "relative", cursor: "pointer", color: "var(--text)" }}>
@@ -197,7 +197,7 @@ function HomeTab(p: {
       <div style={{ position: "relative" }}>
         <div style={{ height: 330, overflow: "hidden", position: "relative" }}>
         <Parallax depth={-14} style={{ position: "absolute", inset: -16 }}>
-        <LiveMap here={app.here} route={null} height={362} interactive={false} zoom={16.25} />
+        <LiveMap here={app.here} route={null} height={362} interactive={false} zoom={app.hereKnown ? 16.25 : 4.5} />
         </Parallax>
         </div>
         <Header />
@@ -253,7 +253,7 @@ function HomeTab(p: {
           <span style={{ display: "flex", flexDirection: "column", gap: 3, flex: 1, minWidth: 0 }}>
             <span className="mono" style={{ fontSize: 8.5, color: "var(--accent)" }}>{app.prefs.companionName} · your companion</span>
             <span style={{ fontSize: 12.5, color: "var(--muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {lastReply ? lastReply.text : `“Hey ${app.prefs.companionName}, take me to Panambur Beach”`}
+              {lastReply ? lastReply.text : `“Hey ${app.prefs.companionName}, find a petrol pump near me”`}
             </span>
           </span>
           <Icon name="mic" size={18} color="var(--accent)" />
@@ -307,28 +307,35 @@ function HomeTab(p: {
 
 function RidesTab() {
   const app = useApp();
-  const finished = app.notices.filter((n) => n.kind === "ride" && n.title.startsWith("Ride finished"));
+  const rides = app.rides;
+  const totalKm = rides.reduce((t, r) => t + (r.distance_m ?? 0), 0) / 1000;
+  const incidents = rides.reduce((t, r) => t + r.incidents, 0);
+  const dur = (s: number | null) => { const m = Math.max(1, Math.round((s ?? 0) / 60)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
   return (
     <div>
       <PageTitle eyebrow="Your history" title="Rides" />
       <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 10 }}>
         <div className="neu" style={{ borderRadius: 24, padding: 16, display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>
-          {[["Rides", String(finished.length)], ["Incidents", "0"], ["Companion", `${app.companion.messages.filter((m) => m.role === "user" && !m.event).length} asks`]].map(([k, v]) => (
+          {[["Rides", String(rides.length)], ["Distance", `${totalKm.toFixed(totalKm >= 10 ? 0 : 1)} km`], ["Incidents", String(incidents)]].map(([k, v]) => (
             <div key={k} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <span className="mono" style={{ fontSize: 8.5, color: "var(--dim)" }}>{k}</span>
               <span className="tnum" style={{ fontSize: 18, fontWeight: 600, letterSpacing: "-.02em" }}>{v}</span>
             </div>
           ))}
         </div>
-        {finished.length === 0 && <p style={{ margin: 4, fontSize: 13, color: "var(--muted)" }}>Finished rides show up here.</p>}
-        {finished.map((r, i) => (
-          <motion.div key={r.id} className="neu" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} style={{ borderRadius: 18, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
-            <span style={{ width: 36, height: 36, borderRadius: 12, background: "rgba(0, 122, 255, .1)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        {rides.length === 0 && <p style={{ margin: 4, fontSize: 13, color: "var(--muted)" }}>No rides yet. Slide to start a ride on Home; it is saved here when you finish.</p>}
+        {rides.map((r, i) => (
+          <motion.div key={r.id} className="neu" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.04 }} style={{ borderRadius: 18, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+            <span style={{ width: 36, height: 36, borderRadius: 12, background: "rgba(0, 122, 255, .1)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
               <Icon name="bike" size={18} color="var(--accent)" />
             </span>
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>
-              <span style={{ fontSize: 13, fontWeight: 500 }}>{r.body}</span>
-              <span className="mono" style={{ fontSize: 8.5, color: "var(--dim)" }}>{new Date(r.at).toLocaleString("en-IN", { weekday: "short", hour: "2-digit", minute: "2-digit" })} · no incidents</span>
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+              <span style={{ fontSize: 13, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {r.start_place && r.end_place && r.start_place !== r.end_place ? `${r.start_place.split(",")[0]} → ${r.end_place.split(",")[0]}` : r.start_place || r.end_place || "Ride"}
+              </span>
+              <span className="mono" style={{ fontSize: 8.5, color: "var(--dim)" }}>
+                {new Date(r.started_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {dur(r.duration_s)} · {((r.distance_m ?? 0) / 1000).toFixed(1)} km{r.incidents ? ` · ${r.incidents} alert` : ""}
+              </span>
             </div>
           </motion.div>
         ))}
@@ -455,6 +462,9 @@ function AccountTab() {
 
         <button type="button" disabled={!dirty} className="btn btn-accent" style={{ height: 52 }} onClick={save}>{saved ? "Saved ✓" : dirty ? "Save changes" : "All changes saved"}</button>
         <button type="button" className="btn btn-ghost" style={{ height: 46, fontSize: 13 }} onClick={() => router.push("/hospital")}>Open the hospital console (demo)</button>
+        <button type="button" className="btn btn-ghost" style={{ height: 46, fontSize: 13, color: "var(--red-soft)" }} onClick={() => app.signOut()}>
+          Sign out{app.auth.email ? ` · ${app.auth.email}` : ""}
+        </button>
       </div>
     </div>
   );

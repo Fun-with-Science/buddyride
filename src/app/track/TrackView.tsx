@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
-import { CityMap, HospitalMarker, PersonPin, RouteLine, WORLD } from "@/components/CityMap";
+import dynamic from "next/dynamic";
 import { Icon } from "@/components/Icon";
 import { usePoll } from "@/hooks/useDevice";
 import type { Incident } from "@/lib/types";
+
+const LiveMap = dynamic(() => import("@/components/LiveMap"), { ssr: false, loading: () => <div style={{ height: 420, background: "#e9edf2" }} /> });
 
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }) : "");
 
@@ -56,36 +58,8 @@ export default function TrackView() {
       <div className="phone">
         <div className="screen">
           <div style={{ position: "relative" }}>
-            <CityMap
-              centerX={695}
-              topY={150}
-              height={420}
-              labels={[{ x: 656, y: 440, text: "Bejai" }, { x: 720, y: 230, text: "Kapikad" }]}
-              overlay={
-                <>
-                  {!cancelled && <RouteLine d={WORLD.route} />}
-                  {i.status === "enroute" && (
-                    <g>
-                      <rect x={-18} y={-18} width={36} height={36} rx={12} fill="#007aff" stroke="#ffffff" strokeWidth={3} />
-                      <g transform="translate(-10 -10) scale(0.85)" fill="none" stroke="#ffffff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M3 16V8a1 1 0 0 1 1-1h10v9" /><path d="M14 10h3.5l3.5 3.5V16h-7" /><circle cx="7" cy="17" r="2" /><circle cx="17" cy="17" r="2" />
-                      </g>
-                      <animateMotion dur="12s" repeatCount="indefinite" path={WORLD.routeBack} />
-                    </g>
-                  )}
-                </>
-              }
-            >
-              {(place) => (
-                <>
-                  <HospitalMarker style={place(WORLD.hospital.x, WORLD.hospital.y)} />
-                  <PersonPin style={place(WORLD.rider.x, WORLD.rider.y)} tone={cancelled ? "lime" : "red"} />
-                  <span className="glass" style={{ ...place(WORLD.rider.x + 28, WORLD.rider.y - 40), height: 26, padding: "0 10px", borderRadius: 999, display: "inline-flex", alignItems: "center", fontSize: 11, fontWeight: 600 }}>
-                    {first}
-                  </span>
-                </>
-              )}
-            </CityMap>
+            {/* where the rider is, on the real street map */}
+            <LiveMap here={{ lat: i.lat, lng: i.lng }} route={null} height={420} zoom={16} marker={cancelled ? "me" : "crash"} interactive={true} />
             <div style={{ position: "absolute", inset: "0 0 auto 0", height: 110, background: "linear-gradient(180deg, rgba(238, 241, 247, .7), rgba(238, 241, 247, 0))", pointerEvents: "none" }} />
             <div style={{ position: "absolute", left: 16, right: 16, top: 16, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
               <Link href="/" className="glass press icon-btn" aria-label="Back to BuddyRide"><Icon name="chevronLeft" size={20} /></Link>
@@ -122,7 +96,7 @@ export default function TrackView() {
                   </span>
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0 }}>
                     <span style={{ fontSize: 13.5, fontWeight: 600 }}>{i.hospital?.name ?? "Finding the nearest hospital"}</span>
-                    <span style={{ fontSize: 11.5, color: "var(--muted)" }}>{arrived ? "Rahul has reached the hospital" : accepted ? "Accepted · emergency bay ready" : "Alert sent to 3 hospitals nearby"}</span>
+                    <span style={{ fontSize: 11.5, color: "var(--muted)" }}>{arrived ? `${first} has reached the hospital` : accepted ? "Accepted · emergency bay ready" : "Alert sent to hospitals nearby"}</span>
                   </div>
                   {eta != null && !arrived && (
                     <div style={{ display: "flex", alignItems: "baseline", gap: 3 }}>

@@ -3,10 +3,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { TabKey } from "./TabBar";
-import { CRASH_HOLD_MS, CRASH_TILT_DEG, RECOVERY_TILT_DEG, RIDER } from "@/lib/profile";
+import { CRASH_HOLD_MS, CRASH_TILT_DEG, EMPTY_RIDER, INDIA_CENTER, RECOVERY_TILT_DEG } from "@/lib/profile";
+import { supabase, supabaseReady } from "@/lib/supabase";
+import { addRide, listRides, loadAccount, saveContacts, saveProfile, type RideRow } from "@/lib/account";
 import type { RiderProfile } from "@/lib/types";
 import type { ChatTurn, CompanionAction, CompanionContext, CompanionReply, LatLng, NavRoute } from "@/lib/companion-types";
 import { crashGuard, hasNativeCrashGuard, hasNativeWakeWord, installNativeLinks, nativeRecognizer, startNativeWake, type Rec } from "@/lib/native";
+import { hasRideVoice, onRideHeard, pauseRideVoice, resumeRideVoice } from "@/lib/rideVoice";
 import { spotifyCommand, spotifyConnected, spotifyNowPlaying, spotifyPlaySearch } from "@/lib/spotify";
 import { api } from "@/lib/api";
 
@@ -33,17 +36,37 @@ export type ChatMsg = ChatTurn & { id: string; event?: boolean; error?: boolean 
 
 const DEFAULT_PREFS: Prefs = { companionName: "Ridey", callMe: "Boss", voice: "shubh", speak: true, handsFree: true, checkInMins: 20 };
 const DEFAULT_CONNECTORS: Connectors = { youtube: true, whatsapp: true, phone: true, maps: true, weather: true };
-const FALLBACK_HERE: LatLng = { lat: 12.8862, lng: 74.8417 };
 const now = () => new Date().toISOString();
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 const SEED_NOTICES: Notice[] = [
   { id: "n1", at: new Date(Date.now() - 5 * 60_000).toISOString(), title: "Phone Mode is ready", body: "Start a ride and keep the phone on the handlebar. We watch for falls.", kind: "system", read: false },
   { id: "n2", at: new Date(Date.now() - 60 * 60_000).toISOString(), title: "Add your family’s numbers", body: "Your companion can call or WhatsApp them only after you add their numbers.", kind: "system", read: false, href: "/?tab=account" },
-  { id: "n3", at: new Date(Date.now() - 26 * 3600_000).toISOString(), title: "Ride finished · no incidents", body: "Bejai → Kadri · 12.4 km · 38 min", kind: "ride", read: true },
 ];
 
 /* ------------------------------------------------------------- speech bits */
+
+/** Two soft notes, like a voice assistant saying "I'm listening". */
+function chime() {
+  try {
+    const AC = (window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
+    if (!AC) return;
+    const ctx = new AC();
+    [[660, 0], [990, 0.11]].forEach(([f, t]) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.22);
+      o.connect(g).connect(ctx.destination);
+      o.start(ctx.currentTime + t);
+      o.stop(ctx.currentTime + t + 0.25);
+    });
+    setTimeout(() => ctx.close().catch(() => {}), 600);
+  } catch { /* no audio */ }
+}
 
 function newRecognizer(): Rec | null {
   if (typeof window === "undefined") return null;
@@ -57,8 +80,16 @@ export const speechSupported = () => !!newRecognizer();
 
 /* ----------------------------------------------------------------- context */
 
+export type AuthStatus = "loading" | "signedOut" | "onboarding" | "ready";
+export type OnboardingData = { name: string; callMe: string; phone: string; age: number; bloodGroup: string; allergies: string; conditions: string; contacts: RiderProfile["contacts"]; companionName: string; voice: string };
+
 type Ctx = {
   hydrated: boolean;
+  auth: { status: AuthStatus; email: string | null; userId: string | null };
+  signOut: () => Promise<void>;
+  completeOnboarding: (d: OnboardingData) => Promise<void>;
+  place: string;
+  rides: RideRow[]; refreshRides: () => void;
   tab: TabKey; setTab: (t: TabKey) => void;
   profile: RiderProfile; setProfile: (p: RiderProfile) => void;
   prefs: Prefs; setPrefs: (p: Partial<Prefs>) => void;
@@ -109,10 +140,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const markHydrated = useCallback(() => setHydrated(true), []);
 
-  const [profile, setProfile] = usePersisted<RiderProfile>("accidiox.profile", RIDER, hydrated);
+  const [profile, setProfileLocal] = usePersisted<RiderProfile>("buddyride.profile", EMPTY_RIDER, hydrated);
   const [prefs, setPrefsState] = usePersisted<Prefs>("buddyride.prefs", DEFAULT_PREFS, hydrated);
   const [connectors, setConnectors] = usePersisted<Connectors>("accidiox.connectors", DEFAULT_CONNECTORS, hydrated);
-  const [notices, setNotices] = usePersisted<Notice[]>("accidiox.notices", SEED_NOTICES, hydrated, markHydrated);
+  const [notices, setNotices] = usePersisted<Notice[]>("buddyride.notices", SEED_NOTICES, hydrated, markHydrated);
 
   const [tab, setTab] = useState<TabKey>("home");
   const [riding, setRidingState] = useState(false);
@@ -139,15 +170,99 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const refreshSpotify = useCallback(() => setSpotifyOn(spotifyConnected()), []);
 
+  // ---------------------------------------------------------- account (Supabase)
+  const [authStatus, setAuthStatus] = useState<AuthStatus>(supabaseReady ? "loading" : "signedOut");
+  const [user, setUser] = useState<{ id: string; email: string } | null>(null);
+  const [rides, setRides] = useState<RideRow[]>([]);
+  const userRef = useRef<{ id: string; email: string } | null>(null);
+  userRef.current = user;
+
+  const applyAccount = useCallback(async (u: { id: string; email: string }) => {
+    try {
+      const a = await loadAccount(u.id, u.email);
+      setProfileLocal(a.profile);
+      setPrefsState((p) => ({ ...p, companionName: a.companionName, voice: a.voice, callMe: a.callMe }));
+      setAuthStatus(a.onboarded ? "ready" : "onboarding");
+      listRides(u.id).then(setRides).catch(() => {});
+    } catch {
+      // Offline: keep what this phone remembers and let the rider in.
+      setAuthStatus((s) => (s === "loading" ? "ready" : s));
+    }
+  }, [setProfileLocal, setPrefsState]);
+
+  useEffect(() => {
+    if (!supabaseReady) return;
+    const db = supabase();
+    let alive = true;
+    db.auth.getSession().then(({ data }) => {
+      if (!alive) return;
+      const u = data.session?.user;
+      if (u) { setUser({ id: u.id, email: u.email ?? "" }); applyAccount({ id: u.id, email: u.email ?? "" }); }
+      else setAuthStatus("signedOut");
+    });
+    const { data: sub } = db.auth.onAuthStateChange((event, session) => {
+      const u = session?.user;
+      if (event === "SIGNED_IN" && u && userRef.current?.id !== u.id) {
+        setUser({ id: u.id, email: u.email ?? "" });
+        setAuthStatus("loading");
+        applyAccount({ id: u.id, email: u.email ?? "" });
+      }
+      if (event === "SIGNED_OUT") { setUser(null); setAuthStatus("signedOut"); }
+    });
+    return () => { alive = false; sub.subscription.unsubscribe(); };
+  }, [applyAccount]);
+
+  const signOut = useCallback(async () => {
+    await supabase().auth.signOut().catch(() => {});
+    setProfileLocal(EMPTY_RIDER);
+    setRides([]);
+    setUser(null);
+    setAuthStatus("signedOut");
+  }, [setProfileLocal]);
+
+  // Profile edits save to the account a moment after the rider stops typing.
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const setProfile = useCallback((p: RiderProfile) => {
+    setProfileLocal(p);
+    const u = userRef.current;
+    if (!u) return;
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      saveProfile(u.id, { profile: p }).catch(() => {});
+      saveContacts(u.id, p.contacts).catch(() => {});
+    }, 900);
+  }, [setProfileLocal]);
+
+  const completeOnboarding = useCallback(async (d: OnboardingData) => {
+    const u = userRef.current;
+    if (!u) throw new Error("Please sign in again");
+    const next: RiderProfile = {
+      id: u.id, name: d.name.trim(), initials: d.name.trim().split(/\s+/).map((x) => x[0]).join("").slice(0, 2).toUpperCase(),
+      age: d.age, bloodGroup: d.bloodGroup, allergies: d.allergies.trim(), conditions: d.conditions.trim(), contacts: d.contacts,
+    };
+    await saveProfile(u.id, { profile: next, callMe: d.callMe.trim(), phone: d.phone.trim(), companionName: d.companionName.trim() || "Ridey", voice: d.voice, onboarded: true });
+    await saveContacts(u.id, d.contacts);
+    setProfileLocal(next);
+    setPrefsState((p) => ({ ...p, callMe: d.callMe.trim() || d.name.split(" ")[0], companionName: d.companionName.trim() || "Ridey", voice: d.voice }));
+    setAuthStatus("ready");
+  }, [setProfileLocal, setPrefsState]);
+
+  const refreshRides = useCallback(() => {
+    const u = userRef.current;
+    if (u) listRides(u.id).then(setRides).catch(() => {});
+  }, []);
+
   // ---------------------------------------------------------- location
-  const [here, setHere] = useState<LatLng>(FALLBACK_HERE);
+  const [here, setHere] = useState<LatLng>(INDIA_CENTER);
   const [hereKnown, setHereKnown] = useState(false);
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const [speedKmh, setSpeedKmh] = useState<number | null>(null);
   const [geoError, setGeoError] = useState<string | null>(null);
-  const wantGeo = riding || !!nav || tab === "map";
+  // Location is always on while the app is open (that's how the header and map know where
+  // you are); GPS-grade accuracy only while riding, navigating or on the map.
+  const precise = riding || !!nav || tab === "map";
   useEffect(() => {
-    if (!wantGeo || !("geolocation" in navigator)) return;
+    if (authStatus !== "ready" || !("geolocation" in navigator)) return;
     const id = navigator.geolocation.watchPosition(
       (p) => {
         setHere({ lat: p.coords.latitude, lng: p.coords.longitude });
@@ -157,10 +272,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setGeoError(null);
       },
       (e) => setGeoError(e.code === e.PERMISSION_DENIED ? "Location blocked" : "No GPS fix"),
-      { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 },
+      { enableHighAccuracy: precise, maximumAge: precise ? 2000 : 30000, timeout: 20000 },
     );
     return () => navigator.geolocation.clearWatch(id);
-  }, [wantGeo]);
+  }, [precise, authStatus]);
+
+  // Place name for the header and the companion ("Zoo Road, Guwahati").
+  const [place, setPlace] = useState("");
+  const placeAt = useRef<LatLng | null>(null);
+  useEffect(() => {
+    if (!hereKnown) return;
+    const last = placeAt.current;
+    if (last && Math.hypot((last.lat - here.lat) * 111_000, (last.lng - here.lng) * 111_000) < 400) return;
+    placeAt.current = here;
+    fetch(api(`/api/where?lat=${here.lat.toFixed(5)}&lng=${here.lng.toFixed(5)}`))
+      .then((r) => r.json())
+      .then((j: { short?: string; city?: string }) => { if (j.short || j.city) setPlace(j.short || j.city || ""); })
+      .catch(() => {});
+  }, [here, hereKnown]);
+
+  // Distance ridden, from GPS fixes during the ride (jumps from poor fixes are ignored).
+  const rideDist = useRef(0);
+  const ridePrev = useRef<LatLng | null>(null);
+  const rideStartPlace = useRef("");
+  useEffect(() => {
+    if (!riding || !hereKnown || (accuracy != null && accuracy > 60)) return;
+    const prev = ridePrev.current;
+    ridePrev.current = here;
+    if (!prev) return;
+    const d = Math.hypot((prev.lat - here.lat) * 111_000, (prev.lng - here.lng) * 111_000 * Math.cos((here.lat * Math.PI) / 180));
+    if (d > 3 && d < 500) rideDist.current += d;
+  }, [here, hereKnown, riding, accuracy]);
 
   // advance navigation steps as the rider passes each turn
   useEffect(() => {
@@ -412,8 +554,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const buildContext = useCallback((): CompanionContext => ({
     riding,
     rideMinutes: rideStart ? Math.round((Date.now() - rideStart) / 60000) : 0,
-    location: here,
-    place: "Bejai, Mangaluru",
+    location: hereKnown ? here : null,
+    place: place || "unknown (location not shared yet)",
     callMe: prefs.callMe,
     companionName: prefs.companionName,
     contacts: profile.contacts,
@@ -421,7 +563,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     nowPlaying: nowPlaying ? `${nowPlaying.title} · ${nowPlaying.artist}` : null,
     navigatingTo: nav?.destination ?? null,
     localTime: new Date().toLocaleString("en-IN", { weekday: "long", hour: "numeric", minute: "2-digit" }),
-  }), [riding, rideStart, here, prefs.callMe, prefs.companionName, profile.contacts, connectors, nowPlaying, nav]);
+  }), [riding, rideStart, here, hereKnown, place, prefs.callMe, prefs.companionName, profile.contacts, connectors, nowPlaying, nav]);
 
   const ask = useCallback(async (text: string, opts?: { event?: boolean }) => {
     const t = text.trim();
@@ -490,6 +632,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try { rec.start(); } catch { setCState("idle"); }
   }, [ask, stopVoice]);
 
+  // Stable handles, so background listeners don't restart every time GPS moves.
+  const askRef = useRef(ask);
+  askRef.current = ask;
+  const listenRef = useRef(listen);
+  listenRef.current = listen;
+
   const openCompanion = useCallback((andListen = false) => {
     unlockAudio();
     setOpen(true);
@@ -503,9 +651,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // ---------------------------------------------------------- "Hey Ridey", always listening
   // Like "Hey Siri": while the app is open and the companion is idle, the phone listens for
-  // its name. "Hey Ridey" opens the companion; "Hey Ridey, take me home" runs the command.
+  // its name. It answers by voice without opening the chat: "Hey Ridey" gives a soft chime
+  // and listens; "Hey Ridey, take me home" runs the command straight away.
   useEffect(() => {
-    const active = prefs.handsFree && cState === "idle" && !open;
+    const active = authStatus === "ready" && prefs.handsFree && cState === "idle" && !open;
     if (!active) { setWakeListening(false); return; }
     const names = Array.from(new Set([prefs.companionName.toLowerCase(), "ridey", "ready", "riddy", "ridy", "rydee", "righty", "rider", "ryder", "raider", "buddy ?ride", "buddy"]))
       .map((n) => n.replace(/[^a-z ?]/g, "")).filter(Boolean).join("|");
@@ -516,12 +665,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (done) return;
       done = true;
       await stop();
-      setOpen(true);
-      if (command) ask(command);
-      else setTimeout(listen, 120);
+      unlockAudio();
+      if (command) askRef.current(command);
+      else { chime(); setTimeout(() => listenRef.current(), 260); }
     };
 
-    // Android app: native loop.
+    // Android app during a ride: the ride service listens, even with the screen off.
+    if (riding && hasRideVoice()) {
+      let handle: { remove(): void } | null = null;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      resumeRideVoice();
+      onRideHeard((text, final) => {
+        const m = text.match(wake);
+        if (!m) return;
+        clearTimeout(timer);
+        if (final) fire(m[1]?.trim() ?? "", pauseRideVoice);
+        else { lastPartial = Date.now(); timer = setTimeout(() => { if (Date.now() - lastPartial >= 900) fire("", pauseRideVoice); }, 1000); }
+      }).then((h) => { handle = h; setWakeListening(true); if (done) h.remove(); });
+      return () => {
+        done = true;
+        clearTimeout(timer);
+        handle?.remove();
+        // The app is about to talk or listen itself: free the mic and stop hearing ourselves.
+        pauseRideVoice();
+        setWakeListening(false);
+      };
+    }
+
+    // Android app, not riding: native loop while the app is open.
     if (hasNativeWakeWord()) {
       let stopNative: (() => Promise<void>) | null = null;
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -556,23 +727,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (sessionStorage.getItem("buddyride.tapped")) begin();
     else window.addEventListener("pointerdown", kick, { once: true });
     return () => { done = true; window.removeEventListener("pointerdown", kick); rec.abort(); setWakeListening(false); };
-  }, [prefs.handsFree, prefs.companionName, cState, open, ask, listen]);
+  }, [authStatus, prefs.handsFree, prefs.companionName, cState, open, unlockAudio, riding]);
 
   // ---------------------------------------------------------- ride + check-ins
   const setRiding = useCallback((on: boolean) => {
     if (on) {
       setRideStart(Date.now());
       setRidingState(true);
+      rideDist.current = 0;
+      ridePrev.current = null;
+      rideStartPlace.current = place;
       notify({ kind: "ride", title: "Ride started", body: "Crash watch is on." });
-      setTimeout(() => ask("[event] ride_started", { event: true }), 600);
+      setTimeout(() => askRef.current("[event] ride_started", { event: true }), 600);
     } else {
-      const mins = rideStart ? Math.max(1, Math.round((Date.now() - rideStart) / 60000)) : 0;
+      const end = Date.now();
+      const mins = rideStart ? Math.max(1, Math.round((end - rideStart) / 60000)) : 0;
+      const km = rideDist.current / 1000;
       setRidingState(false);
       setRideStart(null);
-      notify({ kind: "ride", title: "Ride finished · no incidents", body: `${mins} min` });
-      ask(`[event] ride_ended after ${mins} minutes`, { event: true });
+      notify({ kind: "ride", title: "Ride finished · no incidents", body: `${mins} min${km >= 0.1 ? ` · ${km.toFixed(1)} km` : ""}` });
+      askRef.current(`[event] ride_ended after ${mins} minutes`, { event: true });
+      const u = userRef.current;
+      if (u && rideStart) {
+        addRide(u.id, { startedAt: rideStart, endedAt: end, distanceM: rideDist.current, startPlace: rideStartPlace.current, endPlace: place, incidents: 0 })
+          .then(() => listRides(u.id).then(setRides))
+          .catch(() => {});
+      }
     }
-  }, [ask, notify, rideStart]);
+  }, [notify, rideStart, place]);
 
   useEffect(() => {
     if (!riding || !prefs.checkInMins) return;
@@ -590,9 +772,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const onCrashScreen = pathname?.startsWith("/crash") ?? false;
   useEffect(() => {
     if (!hasNativeCrashGuard()) return;
-    if (riding && !onCrashScreen) crashGuard.start({ tiltDeg: CRASH_TILT_DEG, recoveryDeg: RECOVERY_TILT_DEG, holdMs: CRASH_HOLD_MS, rider: profile.name || "Rider" });
+    if (riding && !onCrashScreen) crashGuard.start({ tiltDeg: CRASH_TILT_DEG, recoveryDeg: RECOVERY_TILT_DEG, holdMs: CRASH_HOLD_MS, rider: profile.name || "Rider", voice: prefs.handsFree, language: "en-IN" });
     else if (!riding) crashGuard.stop();
-  }, [riding, onCrashScreen, profile.name]);
+  }, [riding, onCrashScreen, profile.name, prefs.handsFree]);
   useEffect(() => {
     const h = crashGuard.onCrash((d) => {
       if (window.location.pathname.startsWith("/crash")) return;
@@ -605,7 +787,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     hydrated,
     tab, setTab,
     profile, setProfile,
-    prefs, setPrefs: (p) => setPrefsState((old) => ({ ...old, ...p })),
+    prefs, setPrefs: (p) => {
+      setPrefsState((old) => ({ ...old, ...p }));
+      const u = userRef.current;
+      if (u && (p.companionName !== undefined || p.voice !== undefined || p.callMe !== undefined)) {
+        saveProfile(u.id, { companionName: p.companionName, voice: p.voice, callMe: p.callMe }).catch(() => {});
+      }
+    },
+    auth: { status: authStatus, email: user?.email ?? null, userId: user?.id ?? null }, signOut, completeOnboarding,
+    place, rides, refreshRides,
     connectors, setConnector: (k, v) => setConnectors((old) => ({ ...old, [k]: v })),
     spotifyOn, refreshSpotify,
     noticesOpen, setNoticesOpen,

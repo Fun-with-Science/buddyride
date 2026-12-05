@@ -1,15 +1,17 @@
 package com.titans.accidiox;
 
 import android.Manifest;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.media.AudioManager;
+import android.content.IntentFilter;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -25,6 +27,10 @@ import java.util.ArrayList;
  * and hands every phrase it hears to the screens, which look for the wake word. The start
  * and stop beeps the recognizer plays on each round are muted while it runs. Listening
  * pauses when the app goes to the background and resumes when it comes back.
+ *
+ * During a ride the crash guard service runs its own loop (which also works with the screen
+ * off); this one then steps aside so the two never fight over the microphone, and takes over
+ * again when the ride's loop ends.
  */
 @CapacitorPlugin(
     name = "WakeWord",
@@ -33,12 +39,39 @@ import java.util.ArrayList;
 public class WakeWordPlugin extends Plugin implements RecognitionListener {
 
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable listenTask = this::listen;
+    private final Runnable unmuteTask = () -> mute(false);
     private SpeechRecognizer recognizer;
-    private AudioManager audio;
+    private BroadcastReceiver rideVoice;
     private boolean wanted = false; // the screens asked us to listen
     private boolean paused = false; // app is in the background
-    private boolean muted = false;
     private String language = "en-IN";
+
+    @Override
+    public void load() {
+        rideVoice = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) {
+                if (CrashGuardService.voiceEnabled) yieldToRide();
+                else if (wanted && !paused) {
+                    // The ride's loop just let go of the mic: take over after it is released.
+                    main.removeCallbacks(listenTask);
+                    mute(true);
+                    again(350);
+                }
+            }
+        };
+        ContextCompat.registerReceiver(getContext(), rideVoice,
+            new IntentFilter(CrashGuardService.ACTION_VOICE_STATE), ContextCompat.RECEIVER_NOT_EXPORTED);
+    }
+
+    /** The ride voice loop is on: stop listening here (it hears the wake word for us). */
+    private void yieldToRide() {
+        main.removeCallbacks(listenTask);
+        if (recognizer != null) recognizer.cancel();
+        main.removeCallbacks(unmuteTask);
+        main.postDelayed(unmuteTask, 350);
+    }
 
     @PluginMethod
     public void start(PluginCall call) {
@@ -65,10 +98,13 @@ public class WakeWordPlugin extends Plugin implements RecognitionListener {
             return;
         }
         wanted = true;
-        main.post(() -> {
-            mute(true);
-            listen();
-        });
+        // During a ride the service's loop is listening already; this one starts when it ends.
+        if (!CrashGuardService.voiceEnabled) {
+            main.post(() -> {
+                mute(true);
+                listen();
+            });
+        }
         call.resolve();
     }
 
@@ -76,16 +112,17 @@ public class WakeWordPlugin extends Plugin implements RecognitionListener {
     public void stop(PluginCall call) {
         wanted = false;
         main.post(() -> {
-            main.removeCallbacksAndMessages(null);
+            main.removeCallbacks(listenTask);
             if (recognizer != null) recognizer.cancel();
             // Let the recognizer release the mic before anyone else opens it.
-            main.postDelayed(() -> mute(false), 350);
+            main.removeCallbacks(unmuteTask);
+            main.postDelayed(unmuteTask, 350);
             main.postDelayed(call::resolve, 250);
         });
     }
 
     private void listen() {
-        if (!wanted || paused) return;
+        if (!wanted || paused || CrashGuardService.voiceEnabled) return;
         if (recognizer == null) {
             recognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
             recognizer.setRecognitionListener(this);
@@ -104,25 +141,19 @@ public class WakeWordPlugin extends Plugin implements RecognitionListener {
     }
 
     private void again(long delayMs) {
-        if (!wanted || paused) return;
-        main.removeCallbacksAndMessages(null);
-        main.postDelayed(this::listen, delayMs);
+        if (!wanted || paused || CrashGuardService.voiceEnabled) return;
+        main.removeCallbacks(listenTask);
+        main.postDelayed(listenTask, delayMs);
     }
 
+    /** Shared with the ride's loop, so neither un-mutes the beeps while the other listens. */
     private void mute(boolean on) {
-        if (audio == null) audio = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
-        if (audio == null || muted == on) return;
-        int dir = on ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE;
-        try {
-            audio.adjustStreamVolume(AudioManager.STREAM_SYSTEM, dir, 0);
-            audio.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, dir, 0);
-            muted = on;
-        } catch (SecurityException ignored) {
-            // Do Not Disturb can forbid changing these; the beeps just stay audible.
-        }
+        if (on) main.removeCallbacks(unmuteTask);
+        CrashGuardService.BeepMute.hold(getContext(), this, on);
     }
 
     private void emit(Bundle b, boolean isFinal) {
+        if (CrashGuardService.voiceEnabled) return; // the ride's loop reports what it hears
         ArrayList<String> m = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
         if (m == null || m.isEmpty()) return;
         JSObject d = new JSObject();
@@ -160,7 +191,7 @@ public class WakeWordPlugin extends Plugin implements RecognitionListener {
     protected void handleOnPause() {
         paused = true;
         main.post(() -> {
-            main.removeCallbacksAndMessages(null);
+            main.removeCallbacks(listenTask);
             if (recognizer != null) recognizer.cancel();
             mute(false);
         });
@@ -169,12 +200,15 @@ public class WakeWordPlugin extends Plugin implements RecognitionListener {
     @Override
     protected void handleOnResume() {
         paused = false;
-        if (wanted) main.post(() -> { mute(true); listen(); });
+        if (wanted && !CrashGuardService.voiceEnabled) main.post(() -> { mute(true); listen(); });
     }
 
     @Override
     protected void handleOnDestroy() {
         wanted = false;
+        if (rideVoice != null) {
+            try { getContext().unregisterReceiver(rideVoice); } catch (Exception ignored) {}
+        }
         main.post(() -> {
             main.removeCallbacksAndMessages(null);
             if (recognizer != null) { recognizer.destroy(); recognizer = null; }

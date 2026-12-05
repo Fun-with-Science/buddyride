@@ -13,7 +13,8 @@ const LiveMap = dynamic(() => import("./LiveMap"), { ssr: false, loading: () => 
 type Place = { name: string; address: string; lat: number; lng: number; distanceM: number };
 type Field = "pickup" | "dest";
 
-const QUICK = ["Panambur Beach", "KMC Hospital", "Mangaluru Central", "Kadri Park", "Petrol pump"];
+// Searches around wherever the rider is.
+const QUICK = ["Petrol pump", "Hospital", "Police station", "Bike mechanic", "ATM", "Pharmacy"];
 const fmtKm = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(m >= 10000 ? 0 : 1)} km` : `${Math.round(m / 10) * 10} m`);
 const fmtMin = (s: number) => {
   const m = Math.max(1, Math.round(s / 60));
@@ -111,10 +112,12 @@ export function MapScreen({ onSheet }: { onSheet?: (sheet: "preview" | "nav" | n
     setHits([]);
   };
 
+  // A category chip lists the nearest matches around the rider to pick from.
   const quick = (name: string) => {
-    setField(null);
     setDest(null);
-    plan(name, start);
+    setPreview(null);
+    setText((t) => ({ ...t, dest: name }));
+    setField("dest");
   };
 
   const clear = () => {
@@ -142,7 +145,7 @@ export function MapScreen({ onSheet }: { onSheet?: (sheet: "preview" | "nav" | n
 
   return (
     <div style={{ position: "relative", height: "100%" }}>
-      <LiveMap here={app.here} route={shown} pickup={pickup} height="100%" recenter={recenter} inset={{ top: nav ? 150 : 190, bottom: nav ? 200 : 300 }} />
+      <LiveMap here={app.here} route={shown} pickup={pickup} height="100%" zoom={app.hereKnown ? 15 : 4.5} recenter={recenter} inset={{ top: nav ? 150 : 190, bottom: nav ? 200 : 300 }} />
 
       {/* top: search card, or the next-turn banner while navigating */}
       <div style={{ position: "absolute", left: 12, right: 12, top: 12, zIndex: 6, display: "flex", flexDirection: "column", gap: 8 }}>

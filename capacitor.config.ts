@@ -28,7 +28,7 @@ const config: CapacitorConfig = {
   plugins: {
     // Light app: dark status-bar icons, so the clock and battery stay visible.
     SystemBars: { style: "LIGHT" },
-    SplashScreen: { launchShowDuration: 600, backgroundColor: "#eef1f7", showSpinner: false },
+    SplashScreen: { launchShowDuration: 250, backgroundColor: "#eef1f7", showSpinner: false },
   },
 };
 

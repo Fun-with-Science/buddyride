@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { WORLD } from "@/components/CityMap";
+import dynamic from "next/dynamic";
 import { Icon, type IconName } from "@/components/Icon";
 import { usePoll } from "@/hooks/useDevice";
-import { CLAIM_WINDOW_S, HOSPITAL_NAME } from "@/lib/profile";
+import { CLAIM_WINDOW_S, HOSPITAL_NAME, INDIA_CENTER } from "@/lib/profile";
 import type { Incident } from "@/lib/types";
 import { api } from "@/lib/api";
+
+const LiveMap = dynamic(() => import("@/components/LiveMap"), { ssr: false, loading: () => <div style={{ height: "100%", background: "#e9edf2" }} /> });
 
 const ago = (iso: string, now: number) => {
   const m = Math.floor((now - new Date(iso).getTime()) / 60000);
@@ -78,37 +80,16 @@ export default function HospitalConsole() {
       </nav>
 
       <main style={{ flex: "999 1 560px", minWidth: 0, position: "relative", borderRadius: 30, overflow: "hidden", minHeight: "calc(100dvh - 32px)", background: "#e9edf2" }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/map/city.jpg" alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "invert(1) hue-rotate(180deg) saturate(0.35) brightness(1.06) contrast(0.9)" }} />
-        <svg width="100%" height="100%" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style={{ position: "absolute", inset: 0 }}>
-          <text x="660" y="330" fill="rgba(245,246,240,.36)" fontFamily="var(--font-num)" fontSize="10" letterSpacing="3.5">BEJAI</text>
-          <text x="470" y="200" fill="rgba(245,246,240,.3)" fontFamily="var(--font-num)" fontSize="10" letterSpacing="3.5">KADRI</text>
-          <text x="840" y="230" fill="rgba(245,246,240,.3)" fontFamily="var(--font-num)" fontSize="10" letterSpacing="3.5">KAPIKAD</text>
-          <rect x="778" y="282" width="24" height="24" rx="8" fill="#f5f6f0" stroke="#ffffff" strokeWidth="3" />
-          <path d="M790 288v12M784 294h12" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
-          {sel && sel.status !== "cancelled" && (
-            <>
-              <path d={WORLD.route} stroke="#007aff" strokeOpacity=".18" strokeWidth="14" strokeLinecap="round" fill="none" />
-              <path className="route-dash" d={WORLD.route} stroke="#007aff" strokeWidth="4" strokeLinecap="round" strokeDasharray="14 6" fill="none" />
-              <circle className="ping" cx="600" cy="380" r="18" fill="rgba(255, 59, 48, .45)" style={{ transformBox: "fill-box", transformOrigin: "center" }} />
-              <path d="M594 374 L600 382 L606 374 Z" fill="#d70015" />
-              <circle cx="600" cy="354" r="20" fill="#d70015" />
-              <circle cx="600" cy="354" r="17" fill="#ffffff" />
-              <circle cx="600" cy="349" r="4.6" fill="#ff3b30" />
-              <path d="M591.5 363.5 a8.5 8.5 0 0 1 17 0 z" fill="#ff3b30" />
-              <rect x="628" y="340" width="190" height="44" rx="14" fill="rgba(20,22,17,.88)" stroke="rgba(255,255,255,.1)" />
-              <text x="642" y="358" fill="#f5f6f0" fontFamily="var(--font-ui)" fontSize="12.5" fontWeight="600">{sel.rider.name.split(" ")[0]} · {sel.place.split(",")[0]}</text>
-              <text x="642" y="374" fill="#007aff" fontFamily="var(--font-num)" fontSize="9" letterSpacing="1">{sel.hospital ? `AMBULANCE ETA ${sel.hospital.etaMin} MIN` : `${sel.distanceKm} KM FROM YOU`}</text>
-              {sel.status === "enroute" && (
-                <g>
-                  <circle r="13" fill="#007aff" stroke="#ffffff" strokeWidth="4" />
-                  <path d="M-5 0h10M0 -5v10" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
-                  <animateMotion dur="12s" repeatCount="indefinite" path={WORLD.routeBack} />
-                </g>
-              )}
-            </>
-          )}
-        </svg>
+        {/* the selected alert on the real street map */}
+        <div style={{ position: "absolute", inset: 0 }}>
+          <LiveMap here={sel ? { lat: sel.lat, lng: sel.lng } : INDIA_CENTER} route={null} height="100%" zoom={sel ? 15 : 5} marker={sel ? "crash" : "me"} />
+        </div>
+        {sel && sel.status !== "cancelled" && (
+          <div className="glass solid" style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(18px, -54px)", zIndex: 2, borderRadius: 14, padding: "8px 12px", display: "flex", flexDirection: "column", gap: 2, pointerEvents: "none" }}>
+            <span style={{ fontSize: 12.5, fontWeight: 600 }}>{sel.rider.name.split(" ")[0]} · {sel.place.split(",")[0]}</span>
+            <span className="mono" style={{ fontSize: 9, color: "var(--accent)" }}>{sel.hospital ? `Ambulance ETA ${sel.hospital.etaMin} min` : "Waiting for a hospital"}</span>
+          </div>
+        )}
 
         <div style={{ position: "relative", padding: 18, display: "flex", flexDirection: "column", gap: 16, minHeight: "calc(100dvh - 32px)" }}>
           <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
@@ -149,8 +130,8 @@ export default function HospitalConsole() {
                   <span className="chip" style={{ height: 28, background: sel.severity === "high" ? "rgba(255, 59, 48, .16)" : "rgba(255,181,71,.16)", color: sel.severity === "high" ? "#ff3b30" : "#ffcf87" }}>Severity {sel.severity}</span>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <span style={{ fontSize: 15, fontWeight: 600, letterSpacing: "-.01em" }}>{sel.rider.name}{sel.sample ? " (sample)" : ""}</span>
-                  <span className="mono" style={{ fontSize: 9, color: "var(--dim)" }}>{sel.place} · {sel.distanceKm} km · {ago(sel.createdAt, now)} ago</span>
+                  <span style={{ fontSize: 15, fontWeight: 600, letterSpacing: "-.01em" }}>{sel.rider.name}</span>
+                  <span className="mono" style={{ fontSize: 9, color: "var(--dim)" }}>{sel.place}{sel.distanceKm ? ` · ${sel.distanceKm} km` : ""} · {ago(sel.createdAt, now)} ago</span>
                 </div>
                 <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "#e4e5de" }}>{sel.summary}</p>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 8 }}>

@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Icon } from "@/components/Icon";
 import { useVoiceCheck } from "@/hooks/useVoiceCheck";
 import { getLocationOnce } from "@/hooks/useDevice";
-import { FALLBACK_LOCATION, SOS_COUNTDOWN_S } from "@/lib/profile";
+import { SOS_COUNTDOWN_S } from "@/lib/profile";
 import { useApp } from "@/components/AppProvider";
 import type { Incident, VoiceCheck } from "@/lib/types";
 import { api, publicUrl } from "@/lib/api";
@@ -34,6 +34,8 @@ function CrashScreen() {
   const TOTAL = isVoice ? 5 : SOS_COUNTDOWN_S;
   const app = useApp();
   const RIDER = app.profile;
+  const firstContact = RIDER.contacts[0];
+  const contactFirst = firstContact ? firstContact.name.split(" ")[0] : "Your family";
 
   const [left, setLeft] = useState(TOTAL);
   const [phase, setPhase] = useState<Phase>("counting");
@@ -49,15 +51,16 @@ function CrashScreen() {
       sentOnce.current = true;
       setPhase("sending");
       setError(null);
-      const loc = await getLocationOnce(4000);
+      // Best fix in 4 s; otherwise the last position the app already has.
+      const loc = (await getLocationOnce(4000)) ?? (app.hereKnown ? app.here : null);
       try {
         const r = await fetch(api("/api/incidents"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            lat: loc?.lat ?? FALLBACK_LOCATION.lat,
-            lng: loc?.lng ?? FALLBACK_LOCATION.lng,
-            place: FALLBACK_LOCATION.place,
+            lat: loc?.lat,
+            lng: loc?.lng,
+            place: app.place || undefined,
             tiltDeg,
             heldSeconds,
             voiceCheck,
@@ -133,7 +136,7 @@ function CrashScreen() {
     : phase === "sending"
       ? "Sending your location to family and nearby hospitals…"
       : sent
-        ? `${RIDER.contacts[0].name.split(" ")[0]} has your live location. Hospitals nearby are reviewing your alert.`
+        ? `${contactFirst} has your live location. Hospitals nearby are reviewing your alert.`
         : isVoice ? `You told ${app.prefs.companionName}: “${reason || "I need help"}”. Tap “I’m safe” if you’re okay.` : `Your bike has been on its side for ${heldSeconds} seconds.`;
 
   return (
@@ -209,7 +212,7 @@ function CrashScreen() {
           {!safe && (
             <div className="mono" style={{ width: "100%", display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", fontSize: 9, color: "#6e6e73", position: "relative" }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 30, padding: "0 11px", borderRadius: 999, background: "#ffffff", border: "1px solid rgba(60, 60, 67, .12)" }}>
-                <Icon name="chat" size={13} stroke={2} /> WhatsApp → {RIDER.contacts[0].name.split(" ")[0]} ({RIDER.contacts[0].relation})
+                <Icon name="chat" size={13} stroke={2} /> WhatsApp → {firstContact ? `${contactFirst}${firstContact.relation ? ` (${firstContact.relation})` : ""}` : "add a family contact"}
               </span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 30, padding: "0 11px", borderRadius: 999, background: "#ffffff", border: "1px solid rgba(60, 60, 67, .12)" }}>
                 <Icon name="hospital" size={13} stroke={2} /> Nearest hospitals

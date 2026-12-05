@@ -8,7 +8,12 @@
  * Starting and controlling playback needs Spotify Premium.
  */
 export const SPOTIFY_CLIENT_ID = process.env.NEXT_PUBLIC_SPOTIFY_CLIENT_ID ?? "";
-const REDIRECT = "http://127.0.0.1:3100/callback";
+// Spotify only accepts https addresses, or http://127.0.0.1 on a laptop (not "localhost").
+const redirect = () => {
+  if (typeof window === "undefined") return "";
+  const o = window.location.origin.replace("//localhost", "//127.0.0.1");
+  return o.startsWith("https://localhost") || o.startsWith("capacitor://") ? "https://buddyride-rho.vercel.app/callback" : `${o}/callback`;
+};
 const SCOPES = "user-read-playback-state user-modify-playback-state user-read-currently-playing streaming user-read-email user-read-private";
 const KEY = "accidiox.spotify";
 
@@ -47,7 +52,7 @@ export async function spotifyConnect() {
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)).buffer);
   const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
   sessionStorage.setItem("accidiox.spotify.verifier", verifier);
-  const q = new URLSearchParams({ client_id: SPOTIFY_CLIENT_ID, response_type: "code", redirect_uri: REDIRECT, code_challenge_method: "S256", code_challenge: challenge, scope: SCOPES });
+  const q = new URLSearchParams({ client_id: SPOTIFY_CLIENT_ID, response_type: "code", redirect_uri: redirect(), code_challenge_method: "S256", code_challenge: challenge, scope: SCOPES });
   location.href = `https://accounts.spotify.com/authorize?${q}`;
 }
 
@@ -64,7 +69,7 @@ async function tokenRequest(params: Record<string, string>) {
 
 export async function spotifyFinishLogin(code: string) {
   const verifier = sessionStorage.getItem("accidiox.spotify.verifier") || "";
-  const j = await tokenRequest({ grant_type: "authorization_code", code, redirect_uri: REDIRECT, code_verifier: verifier });
+  const j = await tokenRequest({ grant_type: "authorization_code", code, redirect_uri: redirect(), code_verifier: verifier });
   save({ access: j.access_token, refresh: j.refresh_token || "", expiresAt: Date.now() + j.expires_in * 1000 - 60_000 });
 }
 

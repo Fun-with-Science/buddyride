@@ -1,27 +1,22 @@
 import type { RiderProfile } from "./types";
 
-/**
- * The signed-in rider. Onboarding and the database replace this in the next step;
- * until then every screen reads the rider from here.
- */
-export const RIDER: RiderProfile = {
-  id: "rider-rahul",
-  name: "Rahul Sharma",
-  initials: "RS",
-  age: 24,
-  bloodGroup: "B+",
-  allergies: "None reported",
-  conditions: "None reported",
-  contacts: [
-    { name: "Sunita Sharma", relation: "Mother", phone: "" },
-    { name: "Arjun Kamath", relation: "Friend", phone: "" },
-  ],
+/** Before sign-in and onboarding fill it in, the rider is blank: no made-up data. */
+export const EMPTY_RIDER: RiderProfile = {
+  id: "",
+  name: "",
+  initials: "",
+  age: 0,
+  bloodGroup: "Unknown",
+  allergies: "",
+  conditions: "",
+  contacts: [],
 };
 
-/** Bejai, Mangaluru. Used when the browser gives no location. */
-export const FALLBACK_LOCATION = { lat: 12.8862, lng: 74.8417, place: "Bejai–Kapikad Rd, Mangaluru" };
+/** Where the map starts before the phone shares its location: all of India. */
+export const INDIA_CENTER = { lat: 22.5, lng: 80.5 };
 
-export const HOSPITAL_NAME = "City Trauma Centre";
+/** The demo hospital console's own name (it is opened on a hospital's computer). */
+export const HOSPITAL_NAME = "Emergency desk";
 
 /** Same rule as the Accidiox firmware: lean past 85° and stay there for 10 s. */
 export const CRASH_TILT_DEG = 85;

@@ -7,10 +7,10 @@ import { Orb } from "./Depth";
 import { Icon } from "./Icon";
 
 const SUGGESTIONS = [
-  "Take me to Panambur Beach",
+  "Find a petrol pump near me",
   "Play Kesariya on Spotify",
   "Will it rain on my ride?",
-  "Find a petrol pump nearby",
+  "Take me to the nearest hospital",
   "Call Mom",
   "Tell Mom I'll be home in 20 minutes",
   "I'm feeling dizzy",
