@@ -51,36 +51,58 @@ src/hooks/          Phone Mode, voice check, GPS, battery, polling
 src/lib/            types, rider profile, incident store, summary
 ```
 
-## Hosting and the Android app
+## Hosting, iPhone and the Android app
 
-The keys for Claude (OpenRouter) and Hey Koala stay on the server. The browser and the
-Android app only ever call our own `/api/*` routes, which add the keys server-side.
+The keys for Claude (OpenRouter) and Hey Koala stay on the server. The website and the
+apps only ever call our own `/api/*` routes, which add the keys server-side.
 
-**Hosted on Vercel.** The keys are set as Vercel environment variables (`OPENROUTER_API_KEY`,
-`COMPANION_MODEL`, `HEYKOALA_API_KEY`), never in the code. Crash incidents are kept in Redis
-when `KV_REST_API_URL` and `KV_REST_API_TOKEN` are set (Vercel → Storage → Upstash Redis);
+**Hosted on Vercel** (https://buddyride-rho.vercel.app, deploys on every push to `main`).
+The keys are Vercel environment variables (`OPENROUTER_API_KEY`, `COMPANION_MODEL`,
+`HEYKOALA_API_KEY`), never in the code. Crash incidents are kept in Redis when
+`KV_REST_API_URL` and `KV_REST_API_TOKEN` are set (Vercel → Storage → Upstash Redis);
 without them they live in memory, which is fine on a laptop but not on Vercel.
 
-**Android APK** (`android/`, built with Capacitor). The APK is a shell that opens the hosted
-site, so nothing secret is packed inside it. What the shell adds:
+**iPhone (web app).** Open the site in Safari → Share → Add to Home Screen. It installs as
+"BuddyRide" with its own icon, opens full screen, and keeps clear of the notch, Dynamic
+Island and home bar (iPhone 13 to 17). Motion and microphone work after the first tap.
 
-- Voice input through Android's speech service (WebViews have no speech recognition).
+**One codebase, two builds** (`next.config.ts`):
+
+- `npm run build`: the website, with the API routes. This is what Vercel runs.
+- `npm run build:app`: only the screens, exported to `out/` and copied into the Android
+  and iOS projects. Route files are left out, so no server code or keys go into an app.
+  The screens call the hosted API (`API_BASE`, default the Vercel address), which allows
+  the apps' origins through `src/proxy.ts`.
+
+**Android app** (`android/`, Capacitor). The screens are inside the APK, so it opens
+instantly and works without a connection (Rider, music and SOS need one). On top of the
+website it adds:
+
+- Crash detection that keeps running with the screen off or another app open: a foreground
+  service (`CrashGuardService.java`) watches the motion sensor during a ride, with a
+  "Ride in progress" notification, and raises a loud alarm notification after a fall.
+- Voice input through Android's speech service.
 - WhatsApp, YouTube Music, Google Maps and phone links open in their own apps.
 - HTTPS only, system certificates only, no app-data backup, release build minified and signed.
-- An offline screen (`native-shell/index.html`) when the server can't be reached.
 
-Build it (needs JDK 21 and the Android SDK; this laptop has them in `%USERPROFILE%\AndroidBuild`):
+Build it (needs JDK 21 and the Android SDK; this laptop has them in `%USERPROFILE%AndroidBuild`):
 
 ```powershell
-$env:APP_URL = "https://<your-deployment>.vercel.app"; npx.cmd cap sync android
+npm run build:app
 ```
 ```powershell
-cd android; .\gradlew.bat assembleRelease
+cd android; .gradlew.bat assembleRelease
 ```
 
 The APK lands in `android/app/build/outputs/apk/release/`. The signing key is
-`%USERPROFILE%\AndroidBuild\accidiox-release.jks` with its passwords in `keystore.properties`
+`%USERPROFILE%AndroidBuildaccidiox-release.jks` with its passwords in `keystore.properties`
 next to it. Back both up: an update must be signed with the same key.
+
+**iOS app** (`ios/`, Capacitor). The project is ready: name, icon, launch screen, portrait
+only, and the permission messages for microphone, speech, location and motion. Building it
+needs a Mac with Xcode and an Apple Developer account: run `npm run build:app`, then
+`npx cap open ios`, pick your team under Signing, and Archive → upload to TestFlight.
+On iOS, crash detection runs while the app is open (no background service yet).
 
 **Security in the server:** a per-device rate limit on the paid routes (companion, voice,
 music, navigation, incidents), input length limits, a Content Security Policy, no framing,
