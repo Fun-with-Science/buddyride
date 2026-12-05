@@ -21,7 +21,9 @@ async function sb(path: string, init?: RequestInit) {
     cache: "no-store",
   });
   if (!r.ok) throw new Error(`Database answered ${r.status}`);
-  return r.status === 204 ? null : r.json();
+  // Writes answer "201 Created" with an empty body.
+  const text = await r.text();
+  return text ? JSON.parse(text) : null;
 }
 
 type Store = { incidents: Map<string, Incident> };
