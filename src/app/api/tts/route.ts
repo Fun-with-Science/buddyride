@@ -3,25 +3,32 @@ import { limit } from "@/lib/server/ratelimit";
 export const dynamic = "force-dynamic";
 
 /**
- * Voices, through Hey Koala. The default set is Cartesia Sonic 3, which sounds like a real
+ * Voices, through Hey Koala. The default set is Cartesia Sonic 3.6 (the newest model Hey Koala offers), which sounds like a real
  * person talking (breaths, natural pacing, Indian accents). The older Sarvam voices still
  * work for riders who picked them before.
  */
 type Voice = { provider: "cartesia" | "sarvam"; model: string; voice: string; language: string };
 const CARTESIA: Record<string, string> = {
-  aarav: "ac7ee4fa-25db-420d-bfff-f590d740aeb2", // calm Indian male
-  kabir: "7f423809-0011-4658-ba48-a411f5e516ba", // deep Indian male
-  dev: "e00d0e4c-a5c8-443f-a8a3-473eb9a62355", // friendly, upbeat male
-  ananya: "3b554273-4299-48b9-9aaf-eefd438e3941", // warm Indian female
-  meera: "95d51f79-c397-46f9-b49a-23763d3eaa2d", // casual Hinglish female
-  tara: "ff1bb1a9-c582-4570-9670-5f46169d0fc8", // clear, friendly Indian female
+  // Picked from Hey Koala's Cartesia library: voices made for casual, friendly conversation.
+  krishna: "c63361f8-d142-4c62-8da7-8f8149d973d6", // "Friendly Pal": easygoing male, slight Indian accent
+  rahul: "393dd459-f8d8-4c3e-a86b-ec43a1113d0b", // "Calm Office Guy": relaxed everyday male
+  sagar: "6303e5fb-a0a7-48f9-bb1a-dd42c216dc5d", // "Helpful Friend": energetic male
+  riya: "faf0731e-dfb9-4cfc-8119-259a79b27e12", // "College Roommate": playful, friendly female
+  meera: "a81fccdc-5595-4dfc-ae76-4de6a515b8a2", // "Bright Companion": warm everyday female
+  sanvi: "d182284d-d6d2-45dd-b981-a98cca01ddd6", // Indian English female
+  // earlier picks, still accepted for riders who chose them
+  aarav: "ac7ee4fa-25db-420d-bfff-f590d740aeb2",
+  kabir: "7f423809-0011-4658-ba48-a411f5e516ba",
+  dev: "e00d0e4c-a5c8-443f-a8a3-473eb9a62355",
+  ananya: "3b554273-4299-48b9-9aaf-eefd438e3941",
+  tara: "ff1bb1a9-c582-4570-9670-5f46169d0fc8",
 };
 const SARVAM = new Set(["shubh", "aditya", "ritu", "priya", "kavya", "rahul", "neha", "rohan", "simran", "ishita", "tanya", "varun"]);
 
 function pick(id: string): Voice {
-  if (CARTESIA[id]) return { provider: "cartesia", model: "sonic-3", voice: CARTESIA[id], language: "en" };
+  if (CARTESIA[id]) return { provider: "cartesia", model: "sonic-3.6", voice: CARTESIA[id], language: "en" };
   if (SARVAM.has(id)) return { provider: "sarvam", model: "bulbul:v3", voice: id, language: "en-IN" };
-  return { provider: "cartesia", model: "sonic-3", voice: CARTESIA.aarav, language: "en" };
+  return { provider: "cartesia", model: "sonic-3.6", voice: CARTESIA.krishna, language: "en" };
 }
 
 /** GET ?voice=&text= lets an <audio> element start playing while the voice is still arriving. */

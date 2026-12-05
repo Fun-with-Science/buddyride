@@ -34,7 +34,7 @@ const ytFull = (q: string) => `https://music.youtube.com/search?q=${encodeURICom
 export type CompanionState = "idle" | "listening" | "thinking" | "speaking";
 export type ChatMsg = ChatTurn & { id: string; event?: boolean; error?: boolean };
 
-const DEFAULT_PREFS: Prefs = { companionName: "Ridey", callMe: "Boss", voice: "aarav", speak: true, handsFree: true, checkInMins: 20 };
+const DEFAULT_PREFS: Prefs = { companionName: "Ridey", callMe: "Boss", voice: "krishna", speak: true, handsFree: true, checkInMins: 20 };
 const DEFAULT_CONNECTORS: Connectors = { youtube: true, whatsapp: true, phone: true, maps: true, weather: true };
 const now = () => new Date().toISOString();
 const uid = () => Math.random().toString(36).slice(2, 10);

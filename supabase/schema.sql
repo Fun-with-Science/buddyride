@@ -14,7 +14,7 @@ create table if not exists public.profiles (
   allergies text not null default '' check (char_length(allergies) <= 200),
   conditions text not null default '' check (char_length(conditions) <= 200),
   companion_name text not null default 'Ridey' check (char_length(companion_name) <= 24),
-  voice text not null default 'aarav' check (char_length(voice) <= 24),
+  voice text not null default 'krishna' check (char_length(voice) <= 24),
   onboarded boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()

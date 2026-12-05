@@ -1,15 +1,15 @@
 import { api } from "./api";
 
-/** The companion's voices (Cartesia Sonic 3 via Hey Koala, natural human speech). */
+/** The companion's voices (Cartesia Sonic 3.6 via Hey Koala, natural human speech). */
 export const VOICES = [
-  { id: "aarav", label: "Aarav", note: "Calm male" },
-  { id: "kabir", label: "Kabir", note: "Deep male" },
-  { id: "dev", label: "Dev", note: "Upbeat male" },
-  { id: "ananya", label: "Ananya", note: "Warm female" },
-  { id: "meera", label: "Meera", note: "Hinglish female" },
-  { id: "tara", label: "Tara", note: "Clear female" },
-];
-export const DEFAULT_VOICE = "aarav";
+  { id: "krishna", label: "Krishna", note: "Friendly male" },
+  { id: "rahul", label: "Rahul", note: "Calm male" },
+  { id: "sagar", label: "Sagar", note: "Energetic male" },
+  { id: "riya", label: "Riya", note: "Playful female" },
+  { id: "meera", label: "Meera", note: "Warm female" },
+  { id: "sanvi", label: "Sanvi", note: "Clear female" },
+]
+export const DEFAULT_VOICE = "krishna";
 export const isVoice = (id: string) => VOICES.some((v) => v.id === id);
 
 /*
