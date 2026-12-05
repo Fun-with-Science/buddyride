@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Accidiox</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #090a08; color: #e9ebe3; font-family: system-ui, sans-serif; }
+  main { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; box-sizing: border-box; }
+  .orb { width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f4ffd0, #d4f25a 40%, #5b7012 100%); box-shadow: 0 0 40px rgba(212,242,90,.45); }
+  p { margin: 0; color: #9a9d92; font-size: 14px; max-width: 280px; line-height: 1.5; }
+  button { margin-top: 8px; height: 46px; padding: 0 22px; border: 0; border-radius: 999px; background: #d4f25a; color: #0b0c0a; font-weight: 600; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="orb"></div>
+  <h1 style="margin:0;font-size:22px">No connection</h1>
+  <p>Accidiox needs the internet to reach your companion and the map. Check your data or Wi-Fi.</p>
+  <button onclick="location.reload()">Try again</button>
+</main>
+</body>
+</html>
