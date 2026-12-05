@@ -14,7 +14,7 @@ type Place = { name: string; address: string; lat: number; lng: number; distance
 type Field = "pickup" | "dest";
 
 // Searches around wherever the rider is.
-const QUICK = ["Petrol pump", "Hospital", "Police station", "Bike mechanic", "ATM", "Pharmacy"];
+const QUICK: [string, string][] = [["Petrol pump", "fuel"], ["Hospital", "hospital"], ["Bike mechanic", "mechanic"], ["Police", "police"], ["ATM", "atm"], ["Pharmacy", "pharmacy"], ["Café", "cafe"]];
 const fmtKm = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(m >= 10000 ? 0 : 1)} km` : `${Math.round(m / 10) * 10} m`);
 const fmtMin = (s: number) => {
   const m = Math.max(1, Math.round(s / 60));
@@ -56,6 +56,7 @@ export function MapScreen({ onSheet }: { onSheet?: (sheet: "preview" | "nav" | n
   const [recenter, setRecenter] = useState(0);
   const [showSteps, setShowSteps] = useState(false);
   const destInput = useRef<HTMLInputElement>(null);
+  const [chip, setChip] = useState<string | null>(null);
 
   const nav = app.nav;
   const start: LatLng = pickup ?? app.here;
@@ -63,6 +64,7 @@ export function MapScreen({ onSheet }: { onSheet?: (sheet: "preview" | "nav" | n
   // Suggestions while typing (debounced, nearest first).
   const q = field ? text[field] : "";
   useEffect(() => {
+    if (chip && q === chip) return; // showing a category's nearby results
     if (!field || q.trim().length < 2) { setHits([]); return; }
     const ctrl = new AbortController();
     const t = setTimeout(async () => {
@@ -75,7 +77,7 @@ export function MapScreen({ onSheet }: { onSheet?: (sheet: "preview" | "nav" | n
       setSearching(false);
     }, 320);
     return () => { clearTimeout(t); ctrl.abort(); };
-  }, [q, field, app.here.lat, app.here.lng]);
+  }, [q, field, chip, app.here.lat, app.here.lng]);
 
   const plan = async (to: Place | string, from: LatLng) => {
     setBusy(true);
@@ -112,12 +114,25 @@ export function MapScreen({ onSheet }: { onSheet?: (sheet: "preview" | "nav" | n
     setHits([]);
   };
 
-  // A category chip lists the nearest matches around the rider to pick from.
-  const quick = (name: string) => {
+  // A category chip lists the nearest real places of that kind around the rider, closest first.
+  const quick = async (label: string, kind: string) => {
     setDest(null);
     setPreview(null);
-    setText((t) => ({ ...t, dest: name }));
+    setErr(null);
+    setChip(label);
     setField("dest");
+    setText((t) => ({ ...t, dest: label }));
+    setHits([]);
+    setSearching(true);
+    try {
+      const r = await fetch(api(`/api/nearby?kind=${kind}&lat=${app.here.lat}&lng=${app.here.lng}`));
+      const j = (await r.json()) as { places?: Place[]; error?: string };
+      setHits(j.places ?? []);
+      if (!j.places?.length) setErr(j.error || `No ${label.toLowerCase()} found nearby`);
+    } catch {
+      setErr("Search didn't respond. Try again.");
+    }
+    setSearching(false);
   };
 
   const clear = () => {
@@ -228,8 +243,8 @@ export function MapScreen({ onSheet }: { onSheet?: (sheet: "preview" | "nav" | n
 
         {!field && !preview && !nav && (
           <div className="no-bar" style={{ display: "flex", gap: 6, overflowX: "auto" }}>
-            {QUICK.map((d) => (
-              <button key={d} type="button" className="glass press" onClick={() => quick(d)} style={{ flexShrink: 0, height: 34, padding: "0 13px", borderRadius: 999, color: "var(--text)", fontSize: 12, fontWeight: 500, cursor: "pointer" }}>{d}</button>
+            {QUICK.map(([d, kind]) => (
+              <button key={d} type="button" className="glass press" onClick={() => quick(d, kind)} style={{ flexShrink: 0, height: 34, padding: "0 13px", borderRadius: 999, color: "var(--text)", fontSize: 12, fontWeight: 500, cursor: "pointer" }}>{d}</button>
             ))}
           </div>
         )}
