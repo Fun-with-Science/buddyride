@@ -10,7 +10,7 @@ const host = new URL(url).host;
 
 const config: CapacitorConfig = {
   appId: "com.titans.accidiox",
-  appName: "Accidiox",
+  appName: "BuddyRide",
   webDir: "native-shell",
   server: {
     url,
