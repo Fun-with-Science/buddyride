@@ -163,32 +163,45 @@ export async function weather(at: LatLng) {
 }
 
 // Category search through Nominatim, limited to a box of about 4 km around the rider.
+// Nominatim reads these as categories ("fuel" finds every amenity=fuel, whatever its name).
 const KINDS: Record<string, string> = {
-  fuel: "petrol pump",
+  fuel: "fuel",
   hospital: "hospital",
   mechanic: "motorcycle repair",
   cafe: "cafe",
   atm: "atm",
-  police: "police station",
+  police: "police",
   pharmacy: "pharmacy",
+  restaurant: "restaurant",
+  toilet: "toilets",
+  parking: "parking",
 };
+export const NEARBY_KINDS = Object.keys(KINDS);
 
-export async function nearby(kind: string, at: LatLng) {
+export type Nearby = { name: string; address: string; lat: number; lng: number; distanceM: number };
+
+/** The closest places of one kind, searching a wider box until something turns up (about 4, 10, then 25 km). */
+export async function nearby(kind: string, at: LatLng, max = 5): Promise<Nearby[]> {
   const phrase = KINDS[kind];
   if (!phrase) return [];
-  const d = 0.04;
-  const viewbox = [at.lng - d, at.lat + d, at.lng + d, at.lat - d].join(",");
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=10&bounded=1&viewbox=${viewbox}&q=${encodeURIComponent(phrase)}`;
-  const res = await getJson<{ lat: string; lon: string; name?: string; display_name: string }[]>(url);
-  return res
-    .map((p) => {
-      const lat = Number(p.lat);
-      const lng = Number(p.lon);
-      const street = p.display_name.split(",")[1]?.trim();
-      return { name: p.name || `${phrase} on ${street ?? "a nearby road"}`, lat, lng, distanceM: Math.round(distanceM(at, { lat, lng })) };
-    })
-    .sort((a, b) => a.distanceM - b.distanceM)
-    .slice(0, 3);
+  for (const d of [0.04, 0.1, 0.25]) {
+    const viewbox = [at.lng - d, at.lat + d, at.lng + d, at.lat - d].join(",");
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&bounded=1&viewbox=${viewbox}&q=${encodeURIComponent(phrase)}`;
+    const res = await getJson<{ lat: string; lon: string; name?: string; display_name: string }[]>(url);
+    if (!res.length) continue;
+    return res
+      .map((p) => {
+        const lat = Number(p.lat);
+        const lng = Number(p.lon);
+        const parts = p.display_name.split(",").map((x) => x.trim());
+        const name = p.name || (kind === "fuel" ? "Petrol pump" : phrase[0].toUpperCase() + phrase.slice(1));
+        const address = parts.filter((x) => x !== name).slice(0, 3).join(", ");
+        return { name, address, lat, lng, distanceM: Math.round(distanceM(at, { lat, lng })) };
+      })
+      .sort((x, y) => x.distanceM - y.distanceM)
+      .slice(0, max);
+  }
+  return [];
 }
 
 /** Short name of where the rider is ("Zoo Road, Guwahati"), for the header and ride history. */

@@ -1,13 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
-import { nearby, planRoute, weather } from "@/lib/server/places";
+import { nearby, NEARBY_KINDS, planRoute, routeTo, weather } from "@/lib/server/places";
 import { limit } from "@/lib/server/ratelimit";
-import type { ChatTurn, CompanionAction, CompanionContext, CompanionReply, LatLng } from "@/lib/companion-types";
+import type { ChatTurn, CompanionAction, CompanionContext, CompanionReply } from "@/lib/companion-types";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
-
-const FALLBACK: LatLng = { lat: 12.8862, lng: 74.8417 };
 
 // Claude via OpenRouter's Anthropic-compatible endpoint (routes to AWS Bedrock).
 const client = new Anthropic({
@@ -22,8 +20,8 @@ const MODEL = process.env.COMPANION_MODEL || "anthropic/claude-haiku-5.5";
 const TOOLS: Anthropic.Tool[] = [
   {
     name: "start_navigation",
-    description: "Find a place by name and start turn-by-turn navigation to it in the app. Use for 'take me to', 'I want to go to', 'navigate to'.",
-    input_schema: { type: "object", properties: { destination: { type: "string", description: "Place name as the rider said it, with the city if they gave one" } }, required: ["destination"], additionalProperties: false },
+    description: "Start turn-by-turn navigation in the app to a named place ('take me to Kamakhya temple'). If you already have the place's lat/lng from find_nearby, pass them so the route goes to exactly that place. For 'the nearest X' use navigate_to_nearest instead.",
+    input_schema: { type: "object", properties: { destination: { type: "string", description: "Place name as the rider said it, with the city if they gave one" }, lat: { type: "number" }, lng: { type: "number" } }, required: ["destination"], additionalProperties: false },
   },
   { name: "stop_navigation", description: "End the current navigation.", input_schema: { type: "object", properties: {}, additionalProperties: false } },
   {
@@ -48,9 +46,14 @@ const TOOLS: Anthropic.Tool[] = [
   },
   { name: "get_weather", description: "Current weather and rain chance for the next 3 hours where the rider is.", input_schema: { type: "object", properties: {}, additionalProperties: false } },
   {
+    name: "navigate_to_nearest",
+    description: "Find the closest place of a kind to the rider's live location and start navigation there in one step. Use for 'nearest petrol pump', 'take me to a hospital', 'I need fuel', 'find a mechanic and take me there'. fuel = petrol pump / petrol station / gas.",
+    input_schema: { type: "object", properties: { kind: { type: "string", enum: NEARBY_KINDS } }, required: ["kind"], additionalProperties: false },
+  },
+  {
     name: "find_nearby",
-    description: "Find the closest places of one kind within 4 km.",
-    input_schema: { type: "object", properties: { kind: { type: "string", enum: ["fuel", "hospital", "mechanic", "cafe", "atm", "police", "pharmacy"] } }, required: ["kind"], additionalProperties: false },
+    description: "List the closest places of one kind (name, distance, lat/lng) without navigating, when the rider wants options.",
+    input_schema: { type: "object", properties: { kind: { type: "string", enum: NEARBY_KINDS } }, required: ["kind"], additionalProperties: false },
   },
   {
     name: "trigger_sos",
@@ -67,12 +70,18 @@ const TOOLS: Anthropic.Tool[] = [
 function systemPrompt(c: CompanionContext) {
   return `You are ${c.companionName}, the voice companion inside BuddyRide, a safety app for two-wheeler riders in India. The rider hears you through a helmet earpiece.
 
-How you speak:
-- One or two short spoken sentences, under 35 words. No lists, markdown or emoji. Numbers as words a person would say.
-- Call the rider "${c.callMe}". Be warm, calm and a little playful, like a trusted friend riding along. Light Indian English is fine.
-- Safety comes first. Never ask the rider to look at or type on the phone while riding. If they say they crashed, are hurt, dizzy or need help, call trigger_sos straight away.
-- Act with your tools instead of describing what you could do. Only say something worked if the tool result says so. If a tool fails, say so plainly and offer the next best option.
-- If you don't understand, ask one short question.
+How you speak (this is a voice call, not a chat):
+- Sound like a real friend riding along, not an assistant. Use contractions and everyday words, the way people actually talk on a call. Indian English is natural here; an occasional "okay", "haan", "alright" or "achha" is fine, never forced.
+- Keep it short: usually one sentence, at most two, under 30 words. Say the useful thing first. No lists, markdown, emoji, or reading out addresses in full.
+- Vary your phrasing; never sound like a confirmation screen ("Navigation started to…"). Say it the way a person would: "Okay, nearest pump's Indian Oil, about three kilometres. Take the next left."
+- Use the rider's name ("${c.callMe}") only now and then, not in every reply. Numbers and distances as spoken words ("three kilometres", "ten minutes").
+- Never say you're an AI or mention tools, JSON, or the app's internals.
+
+What you do:
+- Do what the rider asks right away with your tools; don't ask permission for obvious things. "Nearest petrol pump", "I need fuel", "take me to a hospital" mean navigate_to_nearest straight away. Navigation always starts from the rider's live location.
+- Only say something worked if the tool result says so. If it failed, say so simply and offer one next step.
+- Safety first. Never ask the rider to look at or type on the phone while riding. If they say they crashed, are hurt, dizzy or need help, call trigger_sos at once.
+- If you really can't tell what they want, ask one short question.
 
 Messages that start with [event] come from the app, not the rider:
 - ride_started: greet them in one line and ask how they're feeling today.
@@ -94,14 +103,18 @@ function findContact(c: CompanionContext, name: string) {
 type ToolOutcome = { text: string; error?: boolean };
 
 async function runTool(name: string, input: Record<string, unknown>, c: CompanionContext, actions: CompanionAction[]): Promise<ToolOutcome> {
-  const here = c.location ?? FALLBACK;
+  const here = c.location;
+  const needsPlace = ["start_navigation", "navigate_to_nearest", "find_nearby", "get_weather"].includes(name);
+  if (needsPlace && !here) return { text: "The phone hasn't shared the rider's location yet (location is off or GPS has no fix). Ask them to turn on location.", error: true };
   const str = (k: string) => (typeof input[k] === "string" ? (input[k] as string).trim() : "");
   try {
     switch (name) {
       case "start_navigation": {
         const dest = str("destination");
         if (!dest) return { text: "No destination given.", error: true };
-        const route = await planRoute(dest, here);
+        const lat = typeof input.lat === "number" ? input.lat : null;
+        const lng = typeof input.lng === "number" ? input.lng : null;
+        const route = lat != null && lng != null ? await routeTo({ name: dest, address: "", lat, lng }, here!) : await planRoute(dest, here!);
         if (!route) return { text: `Could not find "${dest}" near the rider.`, error: true };
         actions.push({ type: "navigate", route });
         return { text: `Navigation started to ${route.destination} (${route.address}). ${(route.distanceM / 1000).toFixed(1)} km, about ${Math.round(route.durationS / 60)} minutes. First: ${route.steps[0]?.text}.` };
@@ -142,20 +155,30 @@ async function runTool(name: string, input: Record<string, unknown>, c: Companio
         const who = findContact(c, str("name"));
         if (!who) return { text: `No saved contact matches "${str("name")}".`, error: true };
         let text = str("text");
-        if (input.share_location) text += ` My location: https://maps.google.com/?q=${here.lat.toFixed(5)},${here.lng.toFixed(5)}`;
+        if (input.share_location && here) text += ` My location: https://maps.google.com/?q=${here.lat.toFixed(5)},${here.lng.toFixed(5)}`;
         actions.push({ type: "whatsapp", name: who.name, phone: who.phone, text });
         return { text: who.phone ? `WhatsApp opened with the message to ${who.name}; the rider taps send.` : `WhatsApp opened with the message; ${who.name} has no saved number, so the rider picks the chat.` };
       }
       case "get_weather": {
         if (!c.connectors.weather) return { text: "Weather is turned off in Settings.", error: true };
-        const w = await weather(here);
+        const w = await weather(here!);
         return { text: JSON.stringify(w) };
+      }
+      case "navigate_to_nearest": {
+        const kind = str("kind");
+        const list = await nearby(kind, here!, 3);
+        if (!list.length) return { text: `No ${kind} found within 25 km of the rider.`, error: true };
+        const best = list[0];
+        const route = await routeTo({ name: best.name, address: best.address, lat: best.lat, lng: best.lng }, here!);
+        if (!route) return { text: `Found ${best.name} but no road route to it.`, error: true };
+        actions.push({ type: "navigate", route });
+        return { text: `Navigation started to the nearest one: ${best.name}${best.address ? `, ${best.address.split(",")[0]}` : ""}. ${(route.distanceM / 1000).toFixed(1)} km, about ${Math.max(1, Math.round(route.durationS / 60))} minutes. First: ${route.steps[0]?.text}.` };
       }
       case "find_nearby": {
         const kind = str("kind");
-        const list = await nearby(kind, here);
-        if (!list.length) return { text: `No ${kind} found within 4 km.` };
-        return { text: JSON.stringify(list.map((p) => ({ name: p.name, distanceKm: +(p.distanceM / 1000).toFixed(1) }))) };
+        const list = await nearby(kind, here!);
+        if (!list.length) return { text: `No ${kind} found within 25 km.` };
+        return { text: JSON.stringify(list.map((p) => ({ name: p.name, area: p.address.split(",")[0], distanceKm: +(p.distanceM / 1000).toFixed(1), lat: p.lat, lng: p.lng }))) };
       }
       case "trigger_sos":
         actions.push({ type: "sos", reason: str("reason") || "Rider asked for help" });

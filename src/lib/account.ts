@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { isVoice } from "./voices";
 import type { EmergencyContact, RiderProfile } from "./types";
 
 /** What a rider keeps in their account (Supabase tables profiles + contacts). */
@@ -22,7 +23,7 @@ export async function loadAccount(userId: string, email: string): Promise<Accoun
     db.from("contacts").select("name, relation, phone, position").eq("user_id", userId).order("position"),
   ]);
   if (p.error) throw p.error;
-  const row = p.data ?? { name: "", call_me: "", phone: "", age: null, blood_group: null, allergies: "", conditions: "", companion_name: "Ridey", voice: "shubh", onboarded: false };
+  const row = p.data ?? { name: "", call_me: "", phone: "", age: null, blood_group: null, allergies: "", conditions: "", companion_name: "Ridey", voice: "aarav", onboarded: false };
   const name = row.name || email.split("@")[0];
   return {
     profile: {
@@ -38,7 +39,7 @@ export async function loadAccount(userId: string, email: string): Promise<Accoun
     callMe: row.call_me || name.split(" ")[0],
     phone: row.phone ?? "",
     companionName: row.companion_name || "Ridey",
-    voice: row.voice || "shubh",
+    voice: isVoice(row.voice ?? "") ? row.voice : "aarav",
     onboarded: !!row.onboarded,
   };
 }

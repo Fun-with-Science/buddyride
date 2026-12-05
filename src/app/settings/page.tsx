@@ -11,15 +11,8 @@ import { Icon } from "@/components/Icon";
 import { spotifyConfigured, spotifyConnect, spotifyDisconnect } from "@/lib/spotify";
 import { requestMotionPermission } from "@/hooks/usePhoneMode";
 import { api } from "@/lib/api";
+import { playPreview, VOICES } from "@/lib/voices";
 
-const VOICES = [
-  { id: "shubh", label: "Shubh", note: "Calm male" },
-  { id: "aditya", label: "Aditya", note: "Bright male" },
-  { id: "rohan", label: "Rohan", note: "Deep male" },
-  { id: "ritu", label: "Ritu", note: "Warm female" },
-  { id: "priya", label: "Priya", note: "Clear female" },
-  { id: "kavya", label: "Kavya", note: "Soft female" },
-];
 
 export default function SettingsPage() {
   return (
@@ -97,19 +90,10 @@ function Settings() {
     if (what === "motion") requestMotionPermission().then((ok) => setPerm((p) => ({ ...p, motion: ok ? "granted" : "denied" })));
   };
 
-  const preview = async (voice: string) => {
-    setPreviewing(voice);
+  // One preview at a time: tapping another voice cancels the one still loading or playing.
+  const preview = (voice: string) => {
     app.setPrefs({ voice });
-    try {
-      const r = await fetch(api("/api/tts"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice, text: `Hey ${app.prefs.callMe}, I'm ${app.prefs.companionName}. I'll ride along with you today.` }) });
-      if (r.ok) {
-        const a = new Audio(URL.createObjectURL(await r.blob()));
-        await a.play();
-        a.onended = () => setPreviewing(null);
-        return;
-      }
-    } catch { /* fall through */ }
-    setPreviewing(null);
+    playPreview(voice, `Hey ${app.prefs.callMe}, I'm ${app.prefs.companionName}. I'll ride along with you today.`, setPreviewing);
   };
 
   const connectorRow = (key: keyof Connectors, title: string, sub: string, icon: React.ReactNode, bg: string) => (
@@ -120,7 +104,7 @@ function Settings() {
     const s = perm[key];
     const ok = s === "granted" || s === "available";
     return (
-      <Row key={key} icon={icon} iconBg="linear-gradient(145deg,#262a1f,#161812)" title={title} sub={why}
+      <Row key={key} icon={icon} iconBg="linear-gradient(145deg,#f4f6fb,#dfe4ee)" title={title} sub={why}
         right={ok ? <span className="chip chip-accent">On</span> : s === "denied" ? <span className="chip" style={{ background: "rgba(255, 59, 48, .15)", color: "#ff3b30" }}>Blocked</span> : <button type="button" className="btn btn-accent" style={{ height: 34, padding: "0 14px", fontSize: 12 }} onClick={() => ask(key)}>Allow</button>} />
     );
   };

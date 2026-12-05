@@ -34,7 +34,7 @@ const ytFull = (q: string) => `https://music.youtube.com/search?q=${encodeURICom
 export type CompanionState = "idle" | "listening" | "thinking" | "speaking";
 export type ChatMsg = ChatTurn & { id: string; event?: boolean; error?: boolean };
 
-const DEFAULT_PREFS: Prefs = { companionName: "Ridey", callMe: "Boss", voice: "shubh", speak: true, handsFree: true, checkInMins: 20 };
+const DEFAULT_PREFS: Prefs = { companionName: "Ridey", callMe: "Boss", voice: "aarav", speak: true, handsFree: true, checkInMins: 20 };
 const DEFAULT_CONNECTORS: Connectors = { youtube: true, whatsapp: true, phone: true, maps: true, weather: true };
 const now = () => new Date().toISOString();
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -101,7 +101,7 @@ type Ctx = {
   here: LatLng; hereKnown: boolean; accuracy: number | null; speedKmh: number | null; geoError: string | null;
   nav: NavRoute | null; navStep: number; setNav: (r: NavRoute | null) => void; nextStep: () => void;
   nowPlaying: NowPlaying; media: (cmd: MediaCmd) => void; seek: (fraction: number) => void; mediaError: string | null; unlockAudio: () => void;
-  companion: { open: boolean; state: CompanionState; messages: ChatMsg[]; interim: string; wakeListening: boolean };
+  companion: { open: boolean; state: CompanionState; messages: ChatMsg[]; interim: string; wakeListening: boolean; hot: boolean };
   openCompanion: (listen?: boolean) => void; closeCompanion: () => void;
   ask: (text: string, opts?: { event?: boolean }) => Promise<void>;
   listen: () => void; stopVoice: () => void; speak: (text: string) => Promise<void>;
@@ -160,6 +160,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [interim, setInterim] = useState("");
   const [wakeListening, setWakeListening] = useState(false);
+  // "Hey Ridey" was heard; the mic is waiting for the rider's request.
+  const [wakeHot, setWakeHot] = useState(false);
 
   // ---------------------------------------------------------- tab from URL
   useEffect(() => {
@@ -463,29 +465,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (music) music.volume = 1;
       setCState((s) => (s === "speaking" ? "idle" : s));
     };
-    try {
-      const r = await fetch(api("/api/tts"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, voice: prefs.voice }) });
-      if (!r.ok) throw new Error("tts");
-      const url = URL.createObjectURL(await r.blob());
-      const a = new Audio(url);
+    // Stream the voice: the audio starts as soon as its first part arrives.
+    const ok = await new Promise<boolean>((resolve) => {
+      const a = new Audio(api(`/api/tts?voice=${encodeURIComponent(prefs.voice)}&text=${encodeURIComponent(text.slice(0, 600))}`));
       audioRef.current = a;
+      let started = false;
+      a.onplaying = () => { started = true; };
+      a.onended = () => resolve(true);
+      a.onerror = () => resolve(started);
+      a.play().catch(() => resolve(false));
+    });
+    if (!ok && typeof speechSynthesis !== "undefined") {
+      // Fallback: the phone's own voice.
       await new Promise<void>((resolve) => {
-        a.onended = () => resolve();
-        a.onerror = () => resolve();
-        a.play().catch(() => resolve());
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "en-IN";
+        u.onend = () => resolve();
+        u.onerror = () => resolve();
+        speechSynthesis.speak(u);
       });
-      URL.revokeObjectURL(url);
-    } catch {
-      // Fallback: the browser's own voice.
-      if (typeof speechSynthesis !== "undefined") {
-        await new Promise<void>((resolve) => {
-          const u = new SpeechSynthesisUtterance(text);
-          u.lang = "en-IN";
-          u.onend = () => resolve();
-          u.onerror = () => resolve();
-          speechSynthesis.speak(u);
-        });
-      }
     }
     done();
   }, [prefs.speak, prefs.voice]);
@@ -661,30 +659,64 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const wake = new RegExp(String.raw`\b(?:hey|hi|ok|okay|hay)\s+(?:${names})\b[,.!?]?\s*(.*)`, "i");
     let done = false;
     let lastPartial = 0;
+    let wakeTimer: ReturnType<typeof setTimeout> | undefined;
+    let hotTimer: ReturnType<typeof setTimeout> | undefined;
+    let hotUntil = 0;
+
+    // "Hey Ridey" alone: chime and keep this same microphone open for the next sentence,
+    // like Siri. No switching to another recognizer, so nothing is lost and there's no delay.
+    const goHot = () => {
+      hotUntil = Date.now() + 7000;
+      chime();
+      setWakeHot(true);
+      setInterim("");
+      clearTimeout(hotTimer);
+      hotTimer = setTimeout(() => { hotUntil = 0; setWakeHot(false); setInterim(""); }, 7000);
+    };
     const fire = async (command: string, stop: () => Promise<void> | void) => {
       if (done) return;
+      if (!command) { goHot(); return; }
       done = true;
+      clearTimeout(hotTimer);
+      clearTimeout(wakeTimer);
+      setWakeHot(false);
       await stop();
       unlockAudio();
-      if (command) askRef.current(command);
-      else { chime(); setTimeout(() => listenRef.current(), 260); }
+      askRef.current(command);
     };
+    // Every phrase the microphone hears, from whichever listener is running.
+    const heard = (text: string, final: boolean, stop: () => Promise<void> | void) => {
+      if (done || !text) return;
+      if (hotUntil > Date.now()) {
+        setInterim(text);
+        if (final && text.trim()) {
+          const m = text.match(wake);
+          fire(m ? (m[1]?.trim() ?? "") : text.trim(), stop);
+        }
+        return;
+      }
+      const m = text.match(wake);
+      if (!m) return;
+      clearTimeout(wakeTimer);
+      const command = m[1]?.trim() ?? "";
+      if (final) fire(command, stop);
+      // Heard the name mid-phrase: if the rider pauses, start listening for the command.
+      else {
+        lastPartial = Date.now();
+        wakeTimer = setTimeout(() => { if (!done && hotUntil < Date.now() && Date.now() - lastPartial >= 800) goHot(); }, 850);
+      }
+    };
+    const cleanupHot = () => { clearTimeout(wakeTimer); clearTimeout(hotTimer); setWakeHot(false); };
 
     // Android app during a ride: the ride service listens, even with the screen off.
     if (riding && hasRideVoice()) {
       let handle: { remove(): void } | null = null;
-      let timer: ReturnType<typeof setTimeout> | undefined;
       resumeRideVoice();
-      onRideHeard((text, final) => {
-        const m = text.match(wake);
-        if (!m) return;
-        clearTimeout(timer);
-        if (final) fire(m[1]?.trim() ?? "", pauseRideVoice);
-        else { lastPartial = Date.now(); timer = setTimeout(() => { if (Date.now() - lastPartial >= 900) fire("", pauseRideVoice); }, 1000); }
-      }).then((h) => { handle = h; setWakeListening(true); if (done) h.remove(); });
+      onRideHeard((text, final) => heard(text, final, pauseRideVoice))
+        .then((h) => { handle = h; setWakeListening(true); if (done) h.remove(); });
       return () => {
         done = true;
-        clearTimeout(timer);
+        cleanupHot();
         handle?.remove();
         // The app is about to talk or listen itself: free the mic and stop hearing ourselves.
         pauseRideVoice();
@@ -695,17 +727,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // Android app, not riding: native loop while the app is open.
     if (hasNativeWakeWord()) {
       let stopNative: (() => Promise<void>) | null = null;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      startNativeWake("en-IN", (text, final) => {
-        const m = text.match(wake);
-        if (!m) return;
-        clearTimeout(timer);
-        const stop = () => stopNative?.();
-        if (final) fire(m[1]?.trim() ?? "", stop);
-        // Heard the name but the phrase isn't finished: wait a moment for a command.
-        else { lastPartial = Date.now(); timer = setTimeout(() => { if (Date.now() - lastPartial >= 900) fire("", stop); }, 1000); }
-      }).then((s) => { stopNative = s; setWakeListening(true); if (done) s(); }).catch(() => setWakeListening(false));
-      return () => { done = true; clearTimeout(timer); stopNative?.(); setWakeListening(false); };
+      const stop = () => stopNative?.();
+      startNativeWake("en-IN", (text, final) => heard(text, final, stop))
+        .then((s) => { stopNative = s; setWakeListening(true); if (done) s(); })
+        .catch(() => setWakeListening(false));
+      return () => { done = true; cleanupHot(); stopNative?.(); setWakeListening(false); };
     }
 
     // Browser / iPhone web app: the browser's own speech recognition.
@@ -713,11 +739,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!rec) return;
     rec.lang = "en-IN";
     rec.continuous = true;
-    rec.interimResults = false;
+    rec.interimResults = true;
     rec.onresult = (e) => {
-      const said = e.results[e.results.length - 1][0].transcript;
-      const m = said.match(wake);
-      if (m) fire(m[1]?.trim() ?? "", () => rec.abort());
+      const r = e.results[e.results.length - 1];
+      heard(r[0].transcript, r.isFinal, () => rec.abort());
     };
     rec.onerror = () => {};
     rec.onend = () => { if (!done) { try { rec.start(); } catch { /* restarting */ } } };
@@ -726,7 +751,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const kick = () => { if (!done) { sessionStorage.setItem("buddyride.tapped", "1"); begin(); } };
     if (sessionStorage.getItem("buddyride.tapped")) begin();
     else window.addEventListener("pointerdown", kick, { once: true });
-    return () => { done = true; window.removeEventListener("pointerdown", kick); rec.abort(); setWakeListening(false); };
+    return () => { done = true; cleanupHot(); window.removeEventListener("pointerdown", kick); rec.abort(); setWakeListening(false); };
   }, [authStatus, prefs.handsFree, prefs.companionName, cState, open, unlockAudio, riding]);
 
   // ---------------------------------------------------------- ride + check-ins
@@ -804,9 +829,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     here, hereKnown, accuracy, speedKmh, geoError,
     nav, navStep, setNav: (r) => { setNavState(r); setNavStep(0); }, nextStep: () => setNavStep((i) => (nav ? Math.min(i + 1, nav.steps.length - 1) : 0)),
     nowPlaying, media, seek, mediaError, unlockAudio,
-    companion: { open, state: cState, messages, interim, wakeListening },
+    companion: { open, state: cState, messages, interim, wakeListening, hot: wakeHot },
     openCompanion, closeCompanion, ask, listen, stopVoice, speak,
-  }), [hydrated, tab, profile, setProfile, prefs, setPrefsState, connectors, setConnectors, spotifyOn, refreshSpotify, noticesOpen, setNoticesOpen, notices, unread, notify, markAllRead, clearNotices, riding, rideStart, setRiding, here, hereKnown, accuracy, speedKmh, geoError, nav, navStep, nowPlaying, media, seek, mediaError, unlockAudio, open, cState, messages, interim, wakeListening, openCompanion, closeCompanion, ask, listen, stopVoice, speak]);
+  }), [hydrated, tab, profile, setProfile, prefs, setPrefsState, connectors, setConnectors, spotifyOn, refreshSpotify, noticesOpen, setNoticesOpen, notices, unread, notify, markAllRead, clearNotices, riding, rideStart, setRiding, here, hereKnown, accuracy, speedKmh, geoError, nav, navStep, nowPlaying, media, seek, mediaError, unlockAudio, open, cState, messages, interim, wakeListening, wakeHot, openCompanion, closeCompanion, ask, listen, stopVoice, speak]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

@@ -1,23 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useApp, type OnboardingData } from "./AppProvider";
 import { Orb } from "./Depth";
 import { Icon } from "./Icon";
-import { api } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { requestMotionPermission } from "@/hooks/usePhoneMode";
 import type { EmergencyContact } from "@/lib/types";
+import { DEFAULT_VOICE, playPreview, stopPreview, VOICES } from "@/lib/voices";
 
-export const VOICES = [
-  { id: "shubh", label: "Shubh", note: "Calm male" },
-  { id: "aditya", label: "Aditya", note: "Bright male" },
-  { id: "rohan", label: "Rohan", note: "Deep male" },
-  { id: "ritu", label: "Ritu", note: "Warm female" },
-  { id: "priya", label: "Priya", note: "Clear female" },
-  { id: "kavya", label: "Kavya", note: "Soft female" },
-];
 const BLOOD = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Unknown"];
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -153,12 +145,11 @@ export function Onboarding() {
     conditions: "",
     contacts: [{ name: "", relation: "", phone: "" }],
     companionName: "Ridey",
-    voice: "shubh",
+    voice: DEFAULT_VOICE,
   }));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
-  const audio = useRef<HTMLAudioElement | null>(null);
   const [perm, setPerm] = useState({ location: false, mic: false, motion: false });
 
   const set = (p: Partial<OnboardingData>) => setD((x) => ({ ...x, ...p }));
@@ -171,7 +162,7 @@ export function Onboarding() {
     true,
   ];
 
-  const go = (n: number) => { setErr(null); setDir(n > step ? 1 : -1); setStep(n); };
+  const go = (n: number) => { stopPreview(); setPlaying(null); setErr(null); setDir(n > step ? 1 : -1); setStep(n); };
   const next = () => {
     if (!valid[step]) {
       setErr(step === 0 ? "Add your name" : step === 1 ? "Add at least one person with a 10-digit phone number" : "Pick a voice");
@@ -180,21 +171,9 @@ export function Onboarding() {
     go(step + 1);
   };
 
-  const demo = async (voice: string) => {
-    audio.current?.pause();
-    setPlaying(voice);
-    try {
-      const who = d.callMe.trim() || d.name.split(" ")[0] || "there";
-      const r = await fetch(api("/api/tts"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice, text: `Hey ${who}, I'm ${d.companionName || "Ridey"}. I'll ride along with you and keep you safe.` }) });
-      if (!r.ok) throw new Error("tts");
-      const url = URL.createObjectURL(await r.blob());
-      const a = new Audio(url);
-      audio.current = a;
-      a.onended = () => { setPlaying(null); URL.revokeObjectURL(url); };
-      await a.play();
-    } catch {
-      setPlaying(null);
-    }
+  const demo = (voice: string) => {
+    const who = d.callMe.trim() || d.name.split(" ")[0] || "there";
+    playPreview(voice, `Hey ${who}, I'm ${d.companionName || "Ridey"}. I'll ride along with you and keep you safe.`, setPlaying);
   };
 
   const allowLocation = () => navigator.geolocation?.getCurrentPosition(() => setPerm((p) => ({ ...p, location: true })), () => setPerm((p) => ({ ...p, location: false })), { enableHighAccuracy: true, timeout: 15000 });

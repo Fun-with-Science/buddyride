@@ -27,6 +27,20 @@ export function CompanionButton({ bottom = 98 }: { bottom?: number }) {
     const off = setTimeout(() => setHint(false), 4500);
     return () => { clearTimeout(on); clearTimeout(off); setHint(false); };
   }, [companion.wakeListening]);
+  // Hands-free talk shows as a small bubble by the orb (the chat stays closed), like Siri.
+  const last = [...companion.messages].reverse().find((m) => m.role === "assistant");
+  const [showReply, setShowReply] = useState(false);
+  useEffect(() => {
+    if (companion.state !== "speaking") return;
+    const on = setTimeout(() => setShowReply(true), 0);
+    return () => { clearTimeout(on); setTimeout(() => setShowReply(false), 2500); };
+  }, [companion.state]);
+  const bubble = companion.hot
+    ? companion.interim || "Listening…"
+    : companion.state === "listening" && companion.interim ? companion.interim
+    : companion.state === "thinking" ? "…"
+    : (companion.state === "speaking" || showReply) && last ? last.text
+    : hint ? `Say “Hey ${prefs.companionName}”` : "";
   if (companion.open) return null;
   return (
     <motion.button
@@ -34,17 +48,18 @@ export function CompanionButton({ bottom = 98 }: { bottom?: number }) {
       aria-label="Talk to your riding companion"
       onClick={() => openCompanion(true)}
       initial={{ scale: 0, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
+      animate={{ scale: companion.hot ? 1.12 : 1, opacity: 1 }}
       whileTap={{ scale: 0.88 }}
       transition={{ type: "spring", stiffness: 420, damping: 22 }}
       style={{ position: "absolute", right: 18, bottom, zIndex: 25, width: 58, height: 58, border: 0, padding: 0, background: "none", cursor: "pointer", borderRadius: "50%" }}
     >
-      <Orb size={58} state={companion.state === "idle" ? "idle" : companion.state} />
+      <Orb size={58} state={companion.hot ? "listening" : companion.state === "idle" ? "idle" : companion.state} />
       <AnimatePresence>
-        {hint && (
-          <motion.span key="hint" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} className="mono glass solid"
-            style={{ position: "absolute", right: 66, top: 15, whiteSpace: "nowrap", fontSize: 9, color: "var(--text)", padding: "6px 10px", borderRadius: 999 }}>
-            Say “Hey {prefs.companionName}”
+        {bubble && (
+          <motion.span key="bubble" initial={{ opacity: 0, x: 10, scale: 0.96 }} animate={{ opacity: 1, x: 0, scale: 1 }} exit={{ opacity: 0, x: 10 }}
+            transition={{ type: "spring", stiffness: 420, damping: 30 }} className="glass solid" aria-live="polite"
+            style={{ position: "absolute", right: 68, bottom: 8, width: "max-content", maxWidth: 236, textAlign: "left", fontSize: 13, lineHeight: 1.35, fontWeight: 500, color: "var(--text)", padding: "9px 13px", borderRadius: 18, borderBottomRightRadius: 6 }}>
+            {bubble}
           </motion.span>
         )}
       </AnimatePresence>
