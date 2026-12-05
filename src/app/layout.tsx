@@ -39,7 +39,7 @@ const appCsp =
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.mzstatic.com https://i.scdn.co",
         "media-src 'self' blob: data: https://*.apple.com https://*.mzstatic.com",
-        `connect-src 'self' ${process.env.NEXT_PUBLIC_API_BASE ?? ""} https://api.spotify.com https://accounts.spotify.com`,
+        `connect-src 'self' ${process.env.NEXT_PUBLIC_API_BASE ?? ""} ${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""} https://api.spotify.com https://accounts.spotify.com`,
         "font-src 'self' data:",
         "object-src 'none'",
         "base-uri 'self'",
