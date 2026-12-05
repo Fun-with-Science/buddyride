@@ -1,30 +1,29 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 /**
- * The Android app is a secure shell around the hosted site. The API keys live only on
- * the server (Vercel environment variables); nothing secret is packed into the APK.
- * APP_URL is the https address of the deployment, set when building.
+ * BuddyRide for Android and iOS. The screens are packed inside the app (built with
+ * `npm run build:app` into ./out), so it opens instantly and keeps its UI offline.
+ * Rider's AI, voice, music search and SOS go to the hosted API; the API keys live only
+ * on the server (Vercel environment variables), never in the app.
  */
-const url = process.env.APP_URL || "https://accidiox.vercel.app";
-const host = new URL(url).host;
-
 const config: CapacitorConfig = {
   appId: "com.titans.accidiox",
   appName: "BuddyRide",
-  webDir: "native-shell",
+  webDir: "out",
   server: {
-    url,
-    // Shown when the phone is offline or the server can't be reached.
-    errorPath: "index.html",
     androidScheme: "https",
     cleartext: false,
-    // Only our own site opens inside the app; WhatsApp, Maps and the rest go to their own apps.
-    allowNavigation: [host],
   },
   android: {
     allowMixedContent: false,
     webContentsDebuggingEnabled: false,
     backgroundColor: "#090a08",
+  },
+  ios: {
+    backgroundColor: "#090a08",
+    contentInset: "never",
+    // Keeps the page from rubber-banding; the app scrolls its own panels.
+    scrollEnabled: false,
   },
 };
 

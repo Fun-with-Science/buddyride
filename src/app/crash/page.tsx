@@ -10,6 +10,7 @@ import { getLocationOnce } from "@/hooks/useDevice";
 import { FALLBACK_LOCATION, SOS_COUNTDOWN_S } from "@/lib/profile";
 import { useApp } from "@/components/AppProvider";
 import type { Incident, VoiceCheck } from "@/lib/types";
+import { api, publicUrl } from "@/lib/api";
 
 type Phase = "counting" | "sending" | "sent" | "safe";
 
@@ -50,7 +51,7 @@ function CrashScreen() {
       setError(null);
       const loc = await getLocationOnce(4000);
       try {
-        const r = await fetch("/api/incidents", {
+        const r = await fetch(api("/api/incidents"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -67,7 +68,7 @@ function CrashScreen() {
         if (!r.ok) throw new Error(j.error || "Server refused the alert");
         setIncident(j.incident);
         setPhase("sent");
-        app.notify({ kind: "alert", title: "SOS sent", body: `Family and nearby hospitals were alerted. Tracking link: /track/${j.incident.id}`, href: `/track/${j.incident.id}` });
+        app.notify({ kind: "alert", title: "SOS sent", body: `Family and nearby hospitals were alerted. Tracking link: /track?id=${j.incident.id}`, href: `/track?id=${j.incident.id}` });
         navigator.vibrate?.([80, 60, 80]);
       } catch (e) {
         sentOnce.current = false;
@@ -102,7 +103,7 @@ function CrashScreen() {
 
   const cancelSent = async () => {
     if (!incident) return;
-    const r = await fetch(`/api/incidents/${incident.id}`, {
+    const r = await fetch(api(`/api/incidents/${incident.id}`), {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "cancel" }),
@@ -112,10 +113,10 @@ function CrashScreen() {
     else setPhase("safe");
   };
 
-  const trackUrl = incident ? `/track/${incident.id}` : "";
+  const trackUrl = incident ? `/track?id=${incident.id}` : "";
   const copyLink = async () => {
     if (!incident) return;
-    await navigator.clipboard?.writeText(`${window.location.origin}${trackUrl}`).catch(() => {});
+    await navigator.clipboard?.writeText(publicUrl(trackUrl)).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };

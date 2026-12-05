@@ -10,6 +10,7 @@ import { Orb, Switch, Tilt } from "@/components/Depth";
 import { Icon } from "@/components/Icon";
 import { spotifyConfigured, spotifyConnect, spotifyDisconnect } from "@/lib/spotify";
 import { requestMotionPermission } from "@/hooks/usePhoneMode";
+import { api } from "@/lib/api";
 
 const VOICES = [
   { id: "shubh", label: "Shubh", note: "Calm male" },
@@ -68,7 +69,7 @@ function Settings() {
   useEffect(() => setCanListen(speechSupported()), []);
 
   useEffect(() => {
-    fetch("/api/status").then((r) => r.json()).then(setStatus).catch(() => setStatus(null));
+    fetch(api("/api/status")).then((r) => r.json()).then(setStatus).catch(() => setStatus(null));
     const check = async () => {
       const out: Record<string, string> = {};
       for (const name of ["geolocation", "microphone", "notifications"] as const) {
@@ -100,7 +101,7 @@ function Settings() {
     setPreviewing(voice);
     app.setPrefs({ voice });
     try {
-      const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice, text: `Hey ${app.prefs.callMe}, I'm ${app.prefs.companionName}. I'll ride along with you today.` }) });
+      const r = await fetch(api("/api/tts"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice, text: `Hey ${app.prefs.callMe}, I'm ${app.prefs.companionName}. I'll ride along with you today.` }) });
       if (r.ok) {
         const a = new Audio(URL.createObjectURL(await r.blob()));
         await a.play();

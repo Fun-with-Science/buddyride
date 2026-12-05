@@ -1,24 +1,17 @@
 /**
- * Bits that only matter inside the Android app (Capacitor shell). The shell loads the
- * hosted site and injects `window.Capacitor`; on the web these helpers do nothing special.
+ * Bits that only matter inside the Android/iOS app (Capacitor). On the website every
+ * helper here is a no-op, so the same screens work in both places.
  */
+import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+import { SpeechRecognition } from "@capacitor-community/speech-recognition";
 
-type Listener = { remove: () => Promise<void> };
-type SpeechPlugin = {
-  requestPermissions: () => Promise<{ speechRecognition?: string }>;
-  start: (o: { language: string; maxResults: number; partialResults: boolean; popup: boolean }) => Promise<unknown>;
-  stop: () => Promise<void>;
-  addListener: (ev: string, cb: (d: { matches?: string[]; status?: string }) => void) => Promise<Listener>;
-};
-type Cap = { isNativePlatform?: () => boolean; Plugins?: { SpeechRecognition?: SpeechPlugin } };
-
-const cap = (): Cap | undefined => (typeof window === "undefined" ? undefined : (window as unknown as { Capacitor?: Cap }).Capacitor);
-export const isNative = () => !!cap()?.isNativePlatform?.();
+export const isNative = () => Capacitor.isNativePlatform();
+export const platform = () => Capacitor.getPlatform(); // "android" | "ios" | "web"
 
 /**
- * Android WebViews ignore new windows. In the app, links that would open a new tab
- * navigate instead; the shell hands any outside address (WhatsApp, YouTube Music,
- * Google Maps, the phone dialer) to the matching Android app.
+ * Phones' web views ignore new windows. In the app, links that would open a new tab
+ * navigate instead; the app hands any outside address (WhatsApp, YouTube Music,
+ * Google Maps, the phone dialer) to the matching phone app.
  */
 export function installNativeLinks() {
   if (!isNative()) return;
@@ -34,7 +27,29 @@ export function installNativeLinks() {
   }, true);
 }
 
-/** Same shape as the browser's SpeechRecognition, backed by Android's speech service. */
+/* ---------------- crash detection that keeps running in the background ---------------- */
+
+type CrashInfo = { tiltDeg: number; heldSeconds: number };
+type CrashGuardPlugin = {
+  start(o: { tiltDeg: number; recoveryDeg: number; holdMs: number; rider: string }): Promise<void>;
+  stop(): Promise<void>;
+  addListener(ev: "crash", cb: (d: CrashInfo) => void): Promise<PluginListenerHandle>;
+};
+const CrashGuard = registerPlugin<CrashGuardPlugin>("CrashGuard");
+
+/** Android only: a foreground service watches the motion sensor even with the screen off. */
+export const hasNativeCrashGuard = () => isNative() && platform() === "android";
+
+export const crashGuard = {
+  start: (o: { tiltDeg: number; recoveryDeg: number; holdMs: number; rider: string }) =>
+    hasNativeCrashGuard() ? CrashGuard.start(o).catch(() => {}) : Promise.resolve(),
+  stop: () => (hasNativeCrashGuard() ? CrashGuard.stop().catch(() => {}) : Promise.resolve()),
+  onCrash: (cb: (d: CrashInfo) => void) => (hasNativeCrashGuard() ? CrashGuard.addListener("crash", cb) : null),
+};
+
+/* ---------------- speech recognition through the phone's own speech service ---------------- */
+
+/** Same shape as the browser's SpeechRecognition, backed by Android/iOS speech services. */
 export type Rec = {
   lang: string; continuous: boolean; interimResults: boolean;
   onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
@@ -43,8 +58,8 @@ export type Rec = {
 };
 
 export function nativeRecognizer(): Rec | null {
-  const P = cap()?.Plugins?.SpeechRecognition;
-  if (!isNative() || !P) return null;
+  if (!isNative()) return null;
+  const P = SpeechRecognition;
   const result = (text: string, isFinal: boolean) => [Object.assign([{ transcript: text }], { isFinal })];
   const rec: Rec = {
     lang: "en-IN", continuous: false, interimResults: true,

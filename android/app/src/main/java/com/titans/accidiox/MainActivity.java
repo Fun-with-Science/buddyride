@@ -8,6 +8,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Our own native plugin: background crash detection during a ride.
+        registerPlugin(CrashGuardPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

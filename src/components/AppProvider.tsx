@@ -1,13 +1,14 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { TabKey } from "./TabBar";
-import { RIDER } from "@/lib/profile";
+import { CRASH_HOLD_MS, CRASH_TILT_DEG, RECOVERY_TILT_DEG, RIDER } from "@/lib/profile";
 import type { RiderProfile } from "@/lib/types";
 import type { ChatTurn, CompanionAction, CompanionContext, CompanionReply, LatLng, NavRoute } from "@/lib/companion-types";
-import { installNativeLinks, nativeRecognizer, type Rec } from "@/lib/native";
+import { crashGuard, hasNativeCrashGuard, installNativeLinks, nativeRecognizer, type Rec } from "@/lib/native";
 import { spotifyCommand, spotifyConnected, spotifyNowPlaying, spotifyPlaySearch } from "@/lib/spotify";
+import { api } from "@/lib/api";
 
 /* ------------------------------------------------------------------ types */
 
@@ -256,7 +257,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [getPlayer]);
   const playSearch = useCallback(async (query: string) => {
     setMediaError(null);
-    const r = await fetch(`/api/music?q=${encodeURIComponent(query)}`);
+    const r = await fetch(api(`/api/music?q=${encodeURIComponent(query)}`));
     const j = (await r.json()) as { tracks: Track[]; error?: string };
     if (!j.tracks?.length) { setMediaError(j.error ?? `No songs found for “${query}”`); return false; }
     queue.current = { tracks: j.tracks, i: 0 };
@@ -321,7 +322,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setCState((s) => (s === "speaking" ? "idle" : s));
     };
     try {
-      const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, voice: prefs.voice }) });
+      const r = await fetch(api("/api/tts"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, voice: prefs.voice }) });
       if (!r.ok) throw new Error("tts");
       const url = URL.createObjectURL(await r.blob());
       const a = new Audio(url);
@@ -432,7 +433,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCState("thinking");
     setInterim("");
     try {
-      const r = await fetch("/api/companion", {
+      const r = await fetch(api("/api/companion"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: history.map(({ role, text }) => ({ role, text })), context: buildContext() }),
@@ -552,6 +553,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }, prefs.checkInMins * 60_000);
     return () => clearInterval(id);
   }, [riding, prefs.checkInMins, rideStart, ask]);
+
+  // Android app: the crash check also runs as a background service, so it keeps
+  // working with the screen off or another app open. It re-arms whenever the rider is
+  // back on a normal screen (e.g. after "I'm okay"), and stops when the ride ends.
+  const pathname = usePathname();
+  const onCrashScreen = pathname?.startsWith("/crash") ?? false;
+  useEffect(() => {
+    if (!hasNativeCrashGuard()) return;
+    if (riding && !onCrashScreen) crashGuard.start({ tiltDeg: CRASH_TILT_DEG, recoveryDeg: RECOVERY_TILT_DEG, holdMs: CRASH_HOLD_MS, rider: profile.name || "Rider" });
+    else if (!riding) crashGuard.stop();
+  }, [riding, onCrashScreen, profile.name]);
+  useEffect(() => {
+    const h = crashGuard.onCrash((d) => {
+      if (window.location.pathname.startsWith("/crash")) return;
+      router.push(`/crash?tilt=${d.tiltDeg}&held=${d.heldSeconds}`);
+    });
+    return () => { h?.then((x) => x.remove()); };
+  }, [router]);
 
   const value = useMemo<Ctx>(() => ({
     hydrated,

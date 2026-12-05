@@ -14,5 +14,5 @@ export default defineConfig([
       "react-hooks/immutability": "warn",
     },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "android/**", "native-shell/**", "next-env.d.ts"]),
+  globalIgnores([".next/**", ".next-app/**", "out/**", "ios/**", "build/**", "android/**", "next-env.d.ts"]),
 ]);

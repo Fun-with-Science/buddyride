@@ -7,6 +7,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { usePoll } from "@/hooks/useDevice";
 import { CLAIM_WINDOW_S, HOSPITAL_NAME } from "@/lib/profile";
 import type { Incident } from "@/lib/types";
+import { api } from "@/lib/api";
 
 const ago = (iso: string, now: number) => {
   const m = Math.floor((now - new Date(iso).getTime()) / 60000);
@@ -53,7 +54,7 @@ export default function HospitalConsole() {
     if (!sel) return;
     setBusy(true);
     setMsg(null);
-    const r = await fetch(`/api/incidents/${sel.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await fetch(api(`/api/incidents/${sel.id}`), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json();
     if (!r.ok) setMsg(j.error);
     setBusy(false);

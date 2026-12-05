@@ -46,3 +46,7 @@ next-env.d.ts
 keystore.properties
 *.apk
 *.aab
+
+# app build output
+/out/
+/.next-app/

@@ -18,6 +18,8 @@ import { useBattery } from "@/hooks/useDevice";
 import { CRASH_HOLD_MS } from "@/lib/profile";
 import type { NavRoute } from "@/lib/companion-types";
 import type { EmergencyContact } from "@/lib/types";
+import { api } from "@/lib/api";
+import { hasNativeCrashGuard } from "@/lib/native";
 
 const LiveMap = dynamic(() => import("@/components/LiveMap"), { ssr: false, loading: () => <div style={{ height: "100%", background: "#0f110d" }} /> });
 
@@ -33,6 +35,7 @@ export default function RiderApp() {
   const [now, setNow] = useState(() => Date.now());
 
   const onCrash = useCallback((info: { tiltDeg: number; heldSeconds: number }) => {
+    if (hasNativeCrashGuard()) return; // the Android background service raises it instead
     router.push(`/crash?tilt=${info.tiltDeg}&held=${info.heldSeconds}`);
   }, [router]);
   const { tilt, sensor, heldMs } = usePhoneMode(app.riding, onCrash);
@@ -338,7 +341,7 @@ function MapTab() {
     setBusy(true);
     setErr(null);
     try {
-      const r = await fetch(`/api/navigate?to=${encodeURIComponent(to)}&lat=${app.here.lat}&lng=${app.here.lng}`);
+      const r = await fetch(api(`/api/navigate?to=${encodeURIComponent(to)}&lat=${app.here.lat}&lng=${app.here.lng}`));
       const j = (await r.json()) as { route?: NavRoute; error?: string };
       if (!r.ok || !j.route) throw new Error(j.error || "No route found");
       app.setNav(j.route);

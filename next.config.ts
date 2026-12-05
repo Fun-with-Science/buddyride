@@ -2,6 +2,15 @@ import type { NextConfig } from "next";
 
 const prod = process.env.NODE_ENV === "production";
 
+/**
+ * Two builds from one codebase:
+ * - website (default): pages plus the server routes in src/app/api, hosted on Vercel.
+ * - app (BUILD_TARGET=app): only the screens, exported as static files into the Android
+ *   and iOS apps. Route files (*.ts) are left out, so no server code or keys go in the app;
+ *   the screens call the hosted API at NEXT_PUBLIC_API_BASE instead.
+ */
+const app = process.env.BUILD_TARGET === "app";
+
 // Only the outside services the pages really load from. API keys never reach the browser:
 // Claude and Hey Koala are called from the server routes in src/app/api.
 const csp = [
@@ -18,7 +27,7 @@ const csp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-const nextConfig: NextConfig = {
+const website: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
   async headers() {
@@ -38,4 +47,13 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+const appBuild: NextConfig = {
+  devIndicators: false,
+  output: "export",
+  distDir: "out",
+  trailingSlash: true,
+  pageExtensions: ["tsx"],
+  images: { unoptimized: true },
+};
+
+export default app ? appBuild : website;

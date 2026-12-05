@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
 
 type BatteryManager = { level: number; charging: boolean; addEventListener: (t: string, f: () => void) => void; removeEventListener: (t: string, f: () => void) => void };
 
@@ -78,7 +79,7 @@ export function usePoll<T>(url: string | null, ms = 2500) {
     let stop = false;
     const load = async () => {
       try {
-        const r = await fetch(url, { cache: "no-store" });
+        const r = await fetch(api(url), { cache: "no-store" });
         const j = await r.json();
         if (stop) return;
         if (!r.ok) setError(j.error || "Could not load");

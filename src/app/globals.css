@@ -55,6 +55,20 @@ h1, h2, h3 { text-wrap: balance; }
     box-shadow: 0 40px 120px -40px rgba(0, 0, 0, 0.9), 0 0 0 10px #0e0f0d;
   }
 }
+/* Real phones: keep the app clear of the notch / Dynamic Island and the home bar.
+   The status-bar strip shows the page background, so it blends in. */
+@media (max-width: 639px) {
+  .phone {
+    margin-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+    height: calc(100dvh - var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+  }
+  .tabbar { bottom: calc(14px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) * 0.6); }
+}
+html, body { background: #090a08; overscroll-behavior: none; }
+/* iPhone zooms into any text box under 16px; keep the page still while typing. */
+@supports (-webkit-touch-callout: none) {
+  input, textarea, select, .field { font-size: 16px !important; }
+}
 .screen { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 .screen::-webkit-scrollbar { display: none; }
 

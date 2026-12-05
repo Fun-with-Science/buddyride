@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 import { CityMap, HospitalMarker, PersonPin, RouteLine, WORLD } from "@/components/CityMap";
 import { Icon } from "@/components/Icon";
@@ -11,9 +11,9 @@ import type { Incident } from "@/lib/types";
 
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }) : "");
 
-export default function TrackPage() {
-  const { id } = useParams<{ id: string }>();
-  const { data, error } = usePoll<{ incident: Incident }>(`/api/incidents/${id}`, 2500);
+export default function TrackView() {
+  const id = useSearchParams().get("id") ?? "";
+  const { data, error } = usePoll<{ incident: Incident }>(id ? `/api/incidents/${encodeURIComponent(id)}` : null, 2500);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 10_000);
