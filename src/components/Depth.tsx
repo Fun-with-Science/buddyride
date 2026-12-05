@@ -63,7 +63,7 @@ export function Parallax({ depth, children, style }: { depth: number; children: 
 export function ShineText({ children, className, style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
   const t = useDeviceTilt();
   const pos = useTransform(t.x, [-1, 1], [0, 100]);
-  const bg = useMotionTemplate`linear-gradient(105deg, #b9d93f 0%, #d4f25a ${useTransform(pos, (p) => p - 22)}%, #fbffe6 ${pos}%, #d4f25a ${useTransform(pos, (p) => p + 22)}%, #9fbd2c 100%)`;
+  const bg = useMotionTemplate`linear-gradient(105deg, #1b2a6b 0%, #0a64e0 ${useTransform(pos, (p) => p - 26)}%, #7a5cff ${useTransform(pos, (p) => p - 8)}%, #ff5fa2 ${pos}%, #7a5cff ${useTransform(pos, (p) => p + 8)}%, #0a64e0 ${useTransform(pos, (p) => p + 26)}%, #1b2a6b 100%)`;
   return (
     <motion.span className={className} style={{ ...style, backgroundImage: bg, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>
       {children}
@@ -78,8 +78,8 @@ export function HoloCard({ children, className = "", wrapClassName, style }: { c
   const rotateX = useTransform(t.y, (v) => -v * 5);
   const gx = useTransform(t.x, [-1, 1], [10, 90]);
   const gy = useTransform(t.y, [-1, 1], [0, 100]);
-  const glare = useMotionTemplate`radial-gradient(120% 80% at ${gx}% ${gy}%, rgba(255,255,255,.13), rgba(255,255,255,0) 55%)`;
-  const edge = useMotionTemplate`radial-gradient(60% 60% at ${gx}% ${gy}%, rgba(212,242,90,.55), rgba(212,242,90,0) 70%)`;
+  const glare = useMotionTemplate`radial-gradient(120% 80% at ${gx}% ${gy}%, rgba(255,255,255,.55), rgba(255,255,255,0) 55%)`;
+  const edge = useMotionTemplate`radial-gradient(60% 60% at ${gx}% ${gy}%, rgba(0, 122, 255, .55), rgba(0, 122, 255, 0) 70%)`;
   return (
     <div className={wrapClassName} style={{ perspective: 900 }}>
       <motion.section className={`holo ${className}`} style={{ ...style, rotateX, rotateY, transformStyle: "preserve-3d" }}>
@@ -135,12 +135,12 @@ export function Tilt({ children, className = "", style, max = 7 }: { children: R
   );
 }
 
-/** Neumorphic on/off switch. */
+/** iOS-style on/off switch. */
 export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} className="switch" onClick={() => onChange(!on)}>
-      <span className="track neu-in" style={{ background: on ? "linear-gradient(180deg,#c6e647,#9fbd2c)" : undefined, boxShadow: on ? "inset 0 2px 4px rgba(0,0,0,.35)" : undefined }} />
-      <motion.span className="knob3d" initial={false} animate={{ left: on ? 23 : 3 }} transition={{ type: "spring", stiffness: 600, damping: 32 }} />
+      <span className="track" style={{ background: on ? "#34c759" : "rgba(120,120,128,.16)" }} />
+      <motion.span className="knob3d" initial={false} animate={{ left: on ? 22 : 2 }} transition={{ type: "spring", stiffness: 600, damping: 32 }} />
     </button>
   );
 }

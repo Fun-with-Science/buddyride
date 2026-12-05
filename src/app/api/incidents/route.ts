@@ -6,8 +6,8 @@ import type { RiderProfile, VoiceCheck } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export function GET() {
-  return NextResponse.json({ incidents: listIncidents() });
+export async function GET() {
+  return NextResponse.json({ incidents: await listIncidents() });
 }
 
 function sanitizeRider(r: unknown): RiderProfile {

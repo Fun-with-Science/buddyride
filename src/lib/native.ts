@@ -99,3 +99,29 @@ export function nativeRecognizer(): Rec | null {
   };
   return rec;
 }
+
+/* ---------------- "Hey Ridey" wake word (Android app) ---------------- */
+
+type WakeWordPlugin = {
+  start(o: { language: string }): Promise<void>;
+  stop(): Promise<void>;
+  addListener(ev: "heard", cb: (d: { text: string; final: boolean }) => void): Promise<PluginListenerHandle>;
+};
+const WakeWord = registerPlugin<WakeWordPlugin>("WakeWord");
+
+/** Android: a native loop keeps listening (beeps muted) while the app is open. */
+export const hasNativeWakeWord = () => isNative() && platform() === "android";
+
+export async function startNativeWake(language: string, onHeard: (text: string, final: boolean) => void) {
+  const handle = await WakeWord.addListener("heard", (d) => onHeard(d.text, d.final));
+  try {
+    await WakeWord.start({ language });
+  } catch (e) {
+    handle.remove();
+    throw e;
+  }
+  return async () => {
+    handle.remove();
+    await WakeWord.stop().catch(() => {});
+  };
+}

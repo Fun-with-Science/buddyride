@@ -80,9 +80,40 @@ function stepText(s: OsrmStep): string {
   }
 }
 
+export type PlaceHit = { name: string; address: string; lat: number; lng: number; distanceM: number };
+
+/**
+ * Search-as-you-type for the Map tab. Photon (komoot, OpenStreetMap data) is built for
+ * autocomplete; Nominatim's rules don't allow it. Results near the rider come first.
+ */
+export async function searchPlaces(query: string, near: LatLng): Promise<PlaceHit[]> {
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=${near.lat}&lon=${near.lng}&limit=8&lang=en`;
+  type F = { geometry: { coordinates: [number, number] }; properties: Record<string, string | undefined> };
+  const res = await getJson<{ features: F[] }>(url, undefined, 6000);
+  const seen = new Set<string>();
+  const hits: PlaceHit[] = [];
+  for (const f of res.features) {
+    const p = f.properties;
+    const [lng, lat] = f.geometry.coordinates;
+    const name = p.name || [p.housenumber, p.street].filter(Boolean).join(" ") || p.city || "";
+    if (!name) continue;
+    const address = [p.street && p.name ? p.street : undefined, p.district, p.city || p.county, p.state].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(", ");
+    const key = `${name}|${address}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    hits.push({ name, address, lat, lng, distanceM: Math.round(distanceM(near, { lat, lng })) });
+  }
+  return hits.slice(0, 6);
+}
+
 export async function planRoute(destination: string, from: LatLng): Promise<NavRoute | null> {
   const place = await geocode(destination, from);
   if (!place) return null;
+  return routeTo(place, from);
+}
+
+/** Road route from `from` to a place already picked on the map or from the suggestions. */
+export async function routeTo(place: { name: string; address: string; lat: number; lng: number }, from: LatLng): Promise<NavRoute | null> {
   const url = `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${place.lng},${place.lat}?overview=full&geometries=geojson&steps=true`;
   const r = await getJson<{
     code: string;

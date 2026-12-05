@@ -141,29 +141,29 @@ function CrashScreen() {
       <div className="phone">
         <motion.div
           className="halo"
-          animate={{ background: safe ? "radial-gradient(circle, rgba(212,242,90,.3) 0%, rgba(212,242,90,.08) 45%, rgba(9,10,8,0) 70%)" : "radial-gradient(circle, rgba(255,60,62,.5) 0%, rgba(255,60,62,.14) 45%, rgba(9,10,8,0) 70%)" }}
+          animate={{ background: safe ? "radial-gradient(circle, rgba(0, 122, 255, .3) 0%, rgba(0, 122, 255, .08) 45%, rgba(238, 241, 247, 0) 70%)" : "radial-gradient(circle, rgba(255, 59, 48, .5) 0%, rgba(255, 59, 48, .14) 45%, rgba(238, 241, 247, 0) 70%)" }}
           style={{ position: "absolute", left: "50%", marginLeft: -210, top: 20, width: 420, height: 420, borderRadius: "50%" }}
         />
         <div className="screen" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 18, padding: "22px 20px 24px" }}>
           <div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", position: "relative" }}>
-            <motion.span className="chip" animate={{ background: safe ? "#d4f25a" : "#ff4d4f", color: safe ? "#0b0c0a" : "#ffffff" }} style={{ height: 28, padding: "0 11px" }}>
+            <motion.span className="chip" animate={{ background: safe ? "#007aff" : "#ff3b30", color: safe ? "#ffffff" : "#ffffff" }} style={{ height: 28, padding: "0 11px" }}>
               <span className="blink" style={{ width: 7, height: 7, borderRadius: "50%", background: "currentColor" }} />
               {safe ? "Marked safe" : sent ? "SOS sent" : "Crash detected"}
             </motion.span>
-            <span className="mono" style={{ fontSize: 9.5, color: isTest ? "var(--red-soft)" : "#9a9d92" }}>{isTest ? "Test alert" : `${stamp} IST`}</span>
+            <span className="mono" style={{ fontSize: 9.5, color: isTest ? "var(--red-soft)" : "#6e6e73" }}>{isTest ? "Test alert" : `${stamp} IST`}</span>
           </div>
 
           <div style={{ position: "relative", width: 236, height: 236, display: "flex", alignItems: "center", justifyContent: "center", marginTop: 6 }}>
             <svg width="236" height="236" viewBox="0 0 264 264" aria-hidden="true" style={{ position: "absolute", inset: 0, transform: "rotate(-90deg)" }}>
               <circle cx="132" cy="132" r="124" fill="none" stroke="rgba(255,255,255,.16)" strokeWidth="6" strokeDasharray="1.4 11.58" />
-              <circle cx="132" cy="132" r={R} fill="rgba(9,10,8,.6)" stroke="rgba(255,255,255,.07)" strokeWidth="10" />
-              <motion.circle cx="132" cy="132" r={R} fill="none" strokeWidth="10" strokeLinecap="round" strokeDasharray={C} initial={false} animate={{ strokeDashoffset: offset, stroke: safe ? "#d4f25a" : "#ff4d4f" }} transition={{ duration: 1, ease: "linear" }} />
+              <circle cx="132" cy="132" r={R} fill="rgba(238, 241, 247, .6)" stroke="rgba(255,255,255,.07)" strokeWidth="10" />
+              <motion.circle cx="132" cy="132" r={R} fill="none" strokeWidth="10" strokeLinecap="round" strokeDasharray={C} initial={false} animate={{ strokeDashoffset: offset, stroke: safe ? "#007aff" : "#ff3b30" }} transition={{ duration: 1, ease: "linear" }} />
             </svg>
             <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
               <AnimatePresence mode="popLayout" initial={false}>
                 {safe ? (
                   <motion.span key="safe" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
-                    <Icon name="check" size={72} stroke={2} color="var(--lime)" />
+                    <Icon name="check" size={72} stroke={2} color="var(--accent)" />
                   </motion.span>
                 ) : sent ? (
                   <motion.span key="sent" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
@@ -175,7 +175,7 @@ function CrashScreen() {
                   </motion.span>
                 )}
               </AnimatePresence>
-              <span className="mono" style={{ fontSize: 9.5, color: "#c9cbc2" }}>
+              <span className="mono" style={{ fontSize: 9.5, color: "#6e6e73" }}>
                 {safe ? "cancelled" : phase === "sending" ? "sending…" : sent ? "alert sent" : "seconds to SOS"}
               </span>
             </div>
@@ -183,17 +183,17 @@ function CrashScreen() {
 
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, textAlign: "center", position: "relative" }}>
             <h1 style={{ margin: 0, fontSize: 25, fontWeight: 600, letterSpacing: "-.035em", lineHeight: 1.05 }}>{title}</h1>
-            <span style={{ fontSize: 13.5, lineHeight: 1.5, color: "#b9bbb1", maxWidth: 300 }}>{sub}</span>
+            <span style={{ fontSize: 13.5, lineHeight: 1.5, color: "#6e6e73", maxWidth: 300 }}>{sub}</span>
             {error && <span style={{ fontSize: 12.5, color: "var(--red-soft)", maxWidth: 300 }}>{error}</span>}
           </div>
 
           {phase === "counting" && (
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} style={{ width: "100%", borderRadius: 24, padding: "14px 16px", background: "linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03))", border: "1px solid rgba(255,255,255,.1)", backdropFilter: "blur(22px)", display: "flex", alignItems: "center", gap: 14 }}>
-              <span style={{ width: 44, height: 44, borderRadius: "50%", background: "rgba(212,242,90,.14)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <Icon name="mic" size={20} stroke={1.9} color="var(--lime)" />
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} style={{ width: "100%", borderRadius: 24, padding: "14px 16px", background: "linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03))", border: "1px solid rgba(60, 60, 67, .12)", backdropFilter: "blur(22px)", display: "flex", alignItems: "center", gap: 14 }}>
+              <span style={{ width: 44, height: 44, borderRadius: "50%", background: "rgba(0, 122, 255, .14)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <Icon name="mic" size={20} stroke={1.9} color="var(--accent)" />
               </span>
               <div style={{ display: "flex", flexDirection: "column", gap: 3, flex: 1, minWidth: 0 }}>
-                <span className="mono" style={{ fontSize: 9, color: voice.state === "listening" ? "var(--lime)" : "var(--dim)" }}>
+                <span className="mono" style={{ fontSize: 9, color: voice.state === "listening" ? "var(--accent)" : "var(--dim)" }}>
                   {voice.state === "listening" ? "Voice check · listening" : voice.state === "blocked" ? "Microphone blocked" : "Voice check unavailable"}
                 </span>
                 <span style={{ fontSize: 13.5, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -207,11 +207,11 @@ function CrashScreen() {
           )}
 
           {!safe && (
-            <div className="mono" style={{ width: "100%", display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", fontSize: 9, color: "#b9bbb1", position: "relative" }}>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 30, padding: "0 11px", borderRadius: 999, background: "#13150f", border: "1px solid rgba(255,255,255,.08)" }}>
+            <div className="mono" style={{ width: "100%", display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", fontSize: 9, color: "#6e6e73", position: "relative" }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 30, padding: "0 11px", borderRadius: 999, background: "#ffffff", border: "1px solid rgba(60, 60, 67, .12)" }}>
                 <Icon name="chat" size={13} stroke={2} /> WhatsApp → {RIDER.contacts[0].name.split(" ")[0]} ({RIDER.contacts[0].relation})
               </span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 30, padding: "0 11px", borderRadius: 999, background: "#13150f", border: "1px solid rgba(255,255,255,.08)" }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 30, padding: "0 11px", borderRadius: 999, background: "#ffffff", border: "1px solid rgba(60, 60, 67, .12)" }}>
                 <Icon name="hospital" size={13} stroke={2} /> Nearest hospitals
               </span>
             </div>
@@ -221,7 +221,7 @@ function CrashScreen() {
             {phase === "counting" && (
               <>
                 <button type="button" className="btn btn-white btn-knob" style={{ height: 58 }} onClick={() => setPhase("safe")}>
-                  <span className="knob" style={{ width: 48, height: 48 }}><Icon name="check" size={22} stroke={2.4} color="var(--lime)" /></span>
+                  <span className="knob" style={{ width: 48, height: 48 }}><Icon name="check" size={22} stroke={2.4} color="var(--accent)" /></span>
                   <span className="label" style={{ fontSize: 14.5 }}>I’m safe · cancel alert</span>
                 </button>
                 <button type="button" className="btn btn-red" style={{ height: 52 }} onClick={() => send("help")}>
@@ -231,13 +231,13 @@ function CrashScreen() {
             )}
             {phase === "sent" && incident && (
               <>
-                <Link href={trackUrl} className="btn btn-lime btn-knob" style={{ height: 56 }}>
-                  <span className="knob"><Icon name="navigate" size={18} stroke={2} color="var(--lime)" /></span>
+                <Link href={trackUrl} className="btn btn-accent btn-knob" style={{ height: 56 }}>
+                  <span className="knob"><Icon name="navigate" size={18} stroke={2} color="var(--accent)" /></span>
                   <span className="label">Open family tracking page</span>
                 </Link>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10 }}>
                   <button type="button" className="btn btn-ghost" style={{ height: 50, fontSize: 13.5 }} onClick={copyLink}>
-                    <Icon name="link" size={16} color="var(--lime)" /> {copied ? "Copied" : "Copy link"}
+                    <Icon name="link" size={16} color="var(--accent)" /> {copied ? "Copied" : "Copy link"}
                   </button>
                   <button type="button" className="btn btn-ghost" style={{ height: 50, fontSize: 13.5 }} onClick={cancelSent}>
                     I’m safe now
@@ -246,7 +246,7 @@ function CrashScreen() {
               </>
             )}
             {safe && (
-              <button type="button" className="btn btn-lime" style={{ height: 58, fontSize: 14.5 }} onClick={() => router.push("/")}>
+              <button type="button" className="btn btn-accent" style={{ height: 58, fontSize: 14.5 }} onClick={() => router.push("/")}>
                 Back to my ride <Icon name="arrowRight" size={19} stroke={2.2} />
               </button>
             )}

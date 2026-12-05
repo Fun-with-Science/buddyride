@@ -17,13 +17,18 @@ const config: CapacitorConfig = {
   android: {
     allowMixedContent: false,
     webContentsDebuggingEnabled: false,
-    backgroundColor: "#090a08",
+    backgroundColor: "#eef1f7",
   },
   ios: {
-    backgroundColor: "#090a08",
+    backgroundColor: "#eef1f7",
     contentInset: "never",
     // Keeps the page from rubber-banding; the app scrolls its own panels.
     scrollEnabled: false,
+  },
+  plugins: {
+    // Light app: dark status-bar icons, so the clock and battery stay visible.
+    SystemBars: { style: "LIGHT" },
+    SplashScreen: { launchShowDuration: 600, backgroundColor: "#eef1f7", showSpinner: false },
   },
 };
 

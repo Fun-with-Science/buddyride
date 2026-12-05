@@ -121,7 +121,7 @@ function Settings() {
     const ok = s === "granted" || s === "available";
     return (
       <Row key={key} icon={icon} iconBg="linear-gradient(145deg,#262a1f,#161812)" title={title} sub={why}
-        right={ok ? <span className="chip chip-lime">On</span> : s === "denied" ? <span className="chip" style={{ background: "rgba(255,77,79,.15)", color: "#ff9a9b" }}>Blocked</span> : <button type="button" className="btn btn-lime" style={{ height: 34, padding: "0 14px", fontSize: 12 }} onClick={() => ask(key)}>Allow</button>} />
+        right={ok ? <span className="chip chip-accent">On</span> : s === "denied" ? <span className="chip" style={{ background: "rgba(255, 59, 48, .15)", color: "#ff3b30" }}>Blocked</span> : <button type="button" className="btn btn-accent" style={{ height: 34, padding: "0 14px", fontSize: 12 }} onClick={() => ask(key)}>Allow</button>} />
     );
   };
 
@@ -131,7 +131,7 @@ function Settings() {
         <div style={{ padding: "58px 16px 14px", display: "flex", alignItems: "center", gap: 12 }}>
           <Link href="/?tab=account" className="neu-btn icon-btn" aria-label="Back"><Icon name="chevronLeft" size={20} /></Link>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span className="mono" style={{ fontSize: 9, color: "var(--dim)" }}>Accidiox</span>
+            <span className="mono" style={{ fontSize: 9, color: "var(--dim)" }}>BuddyRide</span>
             <h1 style={{ margin: 0, fontSize: 25, fontWeight: 600, letterSpacing: "-.035em" }}>Settings</h1>
           </div>
         </div>
@@ -159,8 +159,8 @@ function Settings() {
                     const on = app.prefs.voice === v.id;
                     return (
                       <button key={v.id} type="button" onClick={() => preview(v.id)} className={on ? "" : "neu-btn"} aria-pressed={on}
-                        style={{ borderRadius: 14, padding: "9px 8px", display: "flex", flexDirection: "column", gap: 2, alignItems: "flex-start", border: on ? "1px solid rgba(212,242,90,.5)" : undefined, background: on ? "rgba(212,242,90,.1)" : undefined, color: "var(--text)", cursor: "pointer" }}>
-                        <span style={{ fontSize: 12.5, fontWeight: 600, color: on ? "var(--lime)" : undefined }}>{v.label}{previewing === v.id ? " ♪" : ""}</span>
+                        style={{ borderRadius: 14, padding: "9px 8px", display: "flex", flexDirection: "column", gap: 2, alignItems: "flex-start", border: on ? "1px solid rgba(0, 122, 255, .5)" : undefined, background: on ? "rgba(0, 122, 255, .1)" : undefined, color: "var(--text)", cursor: "pointer" }}>
+                        <span style={{ fontSize: 12.5, fontWeight: 600, color: on ? "var(--accent)" : undefined }}>{v.label}{previewing === v.id ? " ♪" : ""}</span>
                         <span style={{ fontSize: 10, color: "var(--dim)" }}>{v.note}</span>
                       </button>
                     );
@@ -170,9 +170,9 @@ function Settings() {
               <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                 {[
                   { k: "speak" as const, t: "Speak replies out loud", s: "Through your earphones or helmet speaker" },
-                  { k: "handsFree" as const, t: `Hands-free “Hey ${app.prefs.companionName}”`, s: canListen ? "Listens for the wake words during a ride" : "Needs Chrome or Edge" },
+                  { k: "handsFree" as const, t: `Hands-free “Hey ${app.prefs.companionName}”`, s: canListen ? "Always listening while the app is open, like Hey Siri" : "Needs Chrome or Edge" },
                 ].map((r) => (
-                  <div key={r.k} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: "1px solid rgba(255,255,255,.05)" }}>
+                  <div key={r.k} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: "1px solid rgba(60, 60, 67, .12)" }}>
                     <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                       <span style={{ fontSize: 13, fontWeight: 500 }}>{r.t}</span>
                       <span style={{ fontSize: 11, color: "var(--dim)" }}>{r.s}</span>
@@ -180,14 +180,14 @@ function Settings() {
                     <Switch on={app.prefs[r.k]} onChange={(v) => app.setPrefs({ [r.k]: v })} label={r.t} />
                   </div>
                 ))}
-                <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: "1px solid rgba(255,255,255,.05)" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderTop: "1px solid rgba(60, 60, 67, .12)" }}>
                   <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                     <span style={{ fontSize: 13, fontWeight: 500 }}>Check on me during rides</span>
                     <span style={{ fontSize: 11, color: "var(--dim)" }}>“How are you doing, {app.prefs.callMe}?”</span>
                   </div>
                   <div className="neu-in" style={{ display: "flex", borderRadius: 999, padding: 3, gap: 2 }}>
                     {[0, 10, 20, 40].map((m) => (
-                      <button key={m} type="button" aria-pressed={app.prefs.checkInMins === m} onClick={() => app.setPrefs({ checkInMins: m })} style={{ height: 28, padding: "0 9px", borderRadius: 999, border: 0, cursor: "pointer", fontSize: 11, fontWeight: 600, background: app.prefs.checkInMins === m ? "var(--lime)" : "transparent", color: app.prefs.checkInMins === m ? "#0b0c0a" : "var(--dim)" }}>
+                      <button key={m} type="button" aria-pressed={app.prefs.checkInMins === m} onClick={() => app.setPrefs({ checkInMins: m })} style={{ height: 28, padding: "0 9px", borderRadius: 999, border: 0, cursor: "pointer", fontSize: 11, fontWeight: 600, background: app.prefs.checkInMins === m ? "var(--accent)" : "transparent", color: app.prefs.checkInMins === m ? "#ffffff" : "var(--dim)" }}>
                         {m ? `${m}m` : "Off"}
                       </button>
                     ))}
@@ -199,11 +199,11 @@ function Settings() {
 
           <Section title="Connectors · apps your companion can use" delay={0.06}>
             <Row
-              icon={<svg width="19" height="19" viewBox="0 0 24 24" fill="#0b0c0a" aria-hidden="true"><path d="M9 18V6l11-2v12" stroke="#0b0c0a" strokeWidth="2" fill="none" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></svg>}
-              iconBg="linear-gradient(145deg,#e4fc80,#9fbd2c)"
-              title="Accidiox player"
+              icon={<svg width="19" height="19" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M9 18V6l11-2v12" stroke="#ffffff" strokeWidth="2" fill="none" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></svg>}
+              iconBg="linear-gradient(145deg,#4da3ff,#0055cc)"
+              title="BuddyRide player"
               sub={app.spotifyOn ? "Standby · Spotify plays your songs now" : "Always on · plays 30-second song previews with full controls in the island"}
-              right={<span className="chip" style={{ background: "rgba(212,242,90,.12)", color: "var(--lime)" }}>Built in</span>}
+              right={<span className="chip" style={{ background: "rgba(0, 122, 255, .12)", color: "var(--accent)" }}>Built in</span>}
             />
             <Row
               icon={<Glyph d={SPOTIFY} />}
@@ -212,7 +212,7 @@ function Settings() {
               sub={app.spotifyOn ? "Connected · play and control music from the island" : spotifyConfigured() ? "Play songs by voice and control them from the island (Premium)" : "Needs a Spotify app ID first; see the note below"}
               right={app.spotifyOn
                 ? <button type="button" className="neu-btn" onClick={() => { spotifyDisconnect(); app.refreshSpotify(); }} style={{ height: 34, padding: "0 12px", borderRadius: 999, color: "var(--text)", fontSize: 12 }}>Disconnect</button>
-                : <button type="button" className="btn btn-lime" disabled={!spotifyConfigured()} onClick={() => spotifyConnect().catch((e) => setSpotifyErr(e.message))} style={{ height: 34, padding: "0 14px", fontSize: 12 }}>Connect</button>}
+                : <button type="button" className="btn btn-accent" disabled={!spotifyConfigured()} onClick={() => spotifyConnect().catch((e) => setSpotifyErr(e.message))} style={{ height: 34, padding: "0 14px", fontSize: 12 }}>Connect</button>}
             />
             {!spotifyConfigured() && (
               <p className="neu-in" style={{ margin: 0, borderRadius: 16, padding: 12, fontSize: 11.5, lineHeight: 1.55, color: "var(--muted)" }}>
@@ -223,20 +223,20 @@ function Settings() {
             {connectorRow("youtube", "YouTube Music", "Say “play … on YouTube” to open the full song in YouTube Music", <Glyph d={YT} />, "linear-gradient(145deg,#ff4545,#a30f0f)")}
             {connectorRow("whatsapp", "WhatsApp", "Send messages and your live location to family by voice", <Glyph d={WA} />, "linear-gradient(145deg,#2ee06c,#0f8a3c)")}
             {connectorRow("phone", "Phone calls", "“Call Mom” dials from your phone", <Icon name="phone" size={19} color="#fff" />, "linear-gradient(145deg,#4aa3ff,#1556b8)")}
-            {connectorRow("weather", "Weather", "Rain warnings from Open-Meteo", <Icon name="sparkle" size={19} color="#fff" />, "linear-gradient(145deg,#ffb547,#b86a0b)")}
+            {connectorRow("weather", "Weather", "Rain warnings from Open-Meteo", <Icon name="sparkle" size={19} color="#fff" />, "linear-gradient(145deg,#ff9500,#b86a0b)")}
             {connectorRow("maps", "Google Maps", "Open the current route in Google Maps", <Icon name="map" size={19} color="#fff" />, "linear-gradient(145deg,#7ad1a8,#23795a)")}
           </Section>
 
           <Section title="Built-in services" delay={0.1}>
-            <Row icon={<Icon name="sparkle" size={19} color="#0b0c0a" />} iconBg="linear-gradient(145deg,#e4fc80,#9fbd2c)" title="Claude on AWS Bedrock" sub={status ? (status.ai ? `Connected · ${status.aiModel.replace("anthropic/", "")}` : "Key missing in .env.local") : "Checking…"} right={<span className="chip" style={{ background: status?.ai ? "rgba(212,242,90,.12)" : "rgba(255,77,79,.15)", color: status?.ai ? "var(--lime)" : "#ff9a9b" }}>{status?.ai ? "Live" : "Off"}</span>} />
-            <Row icon={<Icon name="mic" size={19} color="#0b0c0a" />} iconBg="linear-gradient(145deg,#e4fc80,#9fbd2c)" title="Hey Koala voice" sub={status ? (status.voice ? "Connected · Sarvam Bulbul v3 voices" : "Key missing in .env.local") : "Checking…"} right={<span className="chip" style={{ background: status?.voice ? "rgba(212,242,90,.12)" : "rgba(255,77,79,.15)", color: status?.voice ? "var(--lime)" : "#ff9a9b" }}>{status?.voice ? "Live" : "Off"}</span>} />
+            <Row icon={<Icon name="sparkle" size={19} color="#ffffff" />} iconBg="linear-gradient(145deg,#4da3ff,#0055cc)" title="Claude on AWS Bedrock" sub={status ? (status.ai ? `Connected · ${status.aiModel.replace("anthropic/", "")}` : "Key missing in .env.local") : "Checking…"} right={<span className="chip" style={{ background: status?.ai ? "rgba(0, 122, 255, .12)" : "rgba(255, 59, 48, .15)", color: status?.ai ? "var(--accent)" : "#ff3b30" }}>{status?.ai ? "Live" : "Off"}</span>} />
+            <Row icon={<Icon name="mic" size={19} color="#ffffff" />} iconBg="linear-gradient(145deg,#4da3ff,#0055cc)" title="Hey Koala voice" sub={status ? (status.voice ? "Connected · Sarvam Bulbul v3 voices" : "Key missing in .env.local") : "Checking…"} right={<span className="chip" style={{ background: status?.voice ? "rgba(0, 122, 255, .12)" : "rgba(255, 59, 48, .15)", color: status?.voice ? "var(--accent)" : "#ff3b30" }}>{status?.voice ? "Live" : "Off"}</span>} />
           </Section>
 
           <Section title="Permissions" delay={0.14}>
-            {permRow("geolocation", "Location", "For navigation and to tell family where you are", <Icon name="pin" size={19} color="var(--lime)" />)}
-            {permRow("microphone", "Microphone", "So you can talk to your companion", <Icon name="mic" size={19} color="var(--lime)" />)}
-            {permRow("motion", "Motion sensors", "To detect a fall during a ride", <Icon name="bike" size={19} color="var(--lime)" />)}
-            {permRow("notifications", "Notifications", "Ride alerts and check-ins", <Icon name="bell" size={19} color="var(--lime)" />)}
+            {permRow("geolocation", "Location", "For navigation and to tell family where you are", <Icon name="pin" size={19} color="var(--accent)" />)}
+            {permRow("microphone", "Microphone", "So you can talk to your companion", <Icon name="mic" size={19} color="var(--accent)" />)}
+            {permRow("motion", "Motion sensors", "To detect a fall during a ride", <Icon name="bike" size={19} color="var(--accent)" />)}
+            {permRow("notifications", "Notifications", "Ride alerts and check-ins", <Icon name="bell" size={19} color="var(--accent)" />)}
           </Section>
 
           <Section title="Data" delay={0.18}>

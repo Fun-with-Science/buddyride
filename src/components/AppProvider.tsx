@@ -6,7 +6,7 @@ import type { TabKey } from "./TabBar";
 import { CRASH_HOLD_MS, CRASH_TILT_DEG, RECOVERY_TILT_DEG, RIDER } from "@/lib/profile";
 import type { RiderProfile } from "@/lib/types";
 import type { ChatTurn, CompanionAction, CompanionContext, CompanionReply, LatLng, NavRoute } from "@/lib/companion-types";
-import { crashGuard, hasNativeCrashGuard, installNativeLinks, nativeRecognizer, type Rec } from "@/lib/native";
+import { crashGuard, hasNativeCrashGuard, hasNativeWakeWord, installNativeLinks, nativeRecognizer, startNativeWake, type Rec } from "@/lib/native";
 import { spotifyCommand, spotifyConnected, spotifyNowPlaying, spotifyPlaySearch } from "@/lib/spotify";
 import { api } from "@/lib/api";
 
@@ -31,7 +31,7 @@ const ytFull = (q: string) => `https://music.youtube.com/search?q=${encodeURICom
 export type CompanionState = "idle" | "listening" | "thinking" | "speaking";
 export type ChatMsg = ChatTurn & { id: string; event?: boolean; error?: boolean };
 
-const DEFAULT_PREFS: Prefs = { companionName: "Rider", callMe: "Boss", voice: "shubh", speak: true, handsFree: false, checkInMins: 20 };
+const DEFAULT_PREFS: Prefs = { companionName: "Ridey", callMe: "Boss", voice: "shubh", speak: true, handsFree: true, checkInMins: 20 };
 const DEFAULT_CONNECTORS: Connectors = { youtube: true, whatsapp: true, phone: true, maps: true, weather: true };
 const FALLBACK_HERE: LatLng = { lat: 12.8862, lng: 74.8417 };
 const now = () => new Date().toISOString();
@@ -110,7 +110,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const markHydrated = useCallback(() => setHydrated(true), []);
 
   const [profile, setProfile] = usePersisted<RiderProfile>("accidiox.profile", RIDER, hydrated);
-  const [prefs, setPrefsState] = usePersisted<Prefs>("accidiox.prefs", DEFAULT_PREFS, hydrated);
+  const [prefs, setPrefsState] = usePersisted<Prefs>("buddyride.prefs", DEFAULT_PREFS, hydrated);
   const [connectors, setConnectors] = usePersisted<Connectors>("accidiox.connectors", DEFAULT_CONNECTORS, hydrated);
   const [notices, setNotices] = usePersisted<Notice[]>("accidiox.notices", SEED_NOTICES, hydrated, markHydrated);
 
@@ -501,33 +501,62 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCState((s) => (s === "listening" ? "idle" : s));
   }, []);
 
-  // ---------------------------------------------------------- hands-free "Hey Rider"
+  // ---------------------------------------------------------- "Hey Ridey", always listening
+  // Like "Hey Siri": while the app is open and the companion is idle, the phone listens for
+  // its name. "Hey Ridey" opens the companion; "Hey Ridey, take me home" runs the command.
   useEffect(() => {
-    const active = prefs.handsFree && riding && cState === "idle";
+    const active = prefs.handsFree && cState === "idle" && !open;
     if (!active) { setWakeListening(false); return; }
+    const names = Array.from(new Set([prefs.companionName.toLowerCase(), "ridey", "ready", "riddy", "ridy", "rydee", "righty", "rider", "ryder", "raider", "buddy ?ride", "buddy"]))
+      .map((n) => n.replace(/[^a-z ?]/g, "")).filter(Boolean).join("|");
+    const wake = new RegExp(String.raw`\b(?:hey|hi|ok|okay|hay)\s+(?:${names})\b[,.!?]?\s*(.*)`, "i");
+    let done = false;
+    let lastPartial = 0;
+    const fire = async (command: string, stop: () => Promise<void> | void) => {
+      if (done) return;
+      done = true;
+      await stop();
+      setOpen(true);
+      if (command) ask(command);
+      else setTimeout(listen, 120);
+    };
+
+    // Android app: native loop.
+    if (hasNativeWakeWord()) {
+      let stopNative: (() => Promise<void>) | null = null;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      startNativeWake("en-IN", (text, final) => {
+        const m = text.match(wake);
+        if (!m) return;
+        clearTimeout(timer);
+        const stop = () => stopNative?.();
+        if (final) fire(m[1]?.trim() ?? "", stop);
+        // Heard the name but the phrase isn't finished: wait a moment for a command.
+        else { lastPartial = Date.now(); timer = setTimeout(() => { if (Date.now() - lastPartial >= 900) fire("", stop); }, 1000); }
+      }).then((s) => { stopNative = s; setWakeListening(true); if (done) s(); }).catch(() => setWakeListening(false));
+      return () => { done = true; clearTimeout(timer); stopNative?.(); setWakeListening(false); };
+    }
+
+    // Browser / iPhone web app: the browser's own speech recognition.
     const rec = newRecognizer();
     if (!rec) return;
-    let stopped = false;
     rec.lang = "en-IN";
     rec.continuous = true;
     rec.interimResults = false;
-    const wake = new RegExp(`\\b(hey|hi|ok|okay)\\s+(${prefs.companionName}|rider|raider|ryder)\\b[,.]?\\s*(.*)`, "i");
     rec.onresult = (e) => {
       const said = e.results[e.results.length - 1][0].transcript;
       const m = said.match(wake);
-      if (!m) return;
-      stopped = true;
-      rec.abort();
-      setOpen(true);
-      const command = m[3]?.trim();
-      if (command) ask(command);
-      else setTimeout(listen, 100);
+      if (m) fire(m[1]?.trim() ?? "", () => rec.abort());
     };
     rec.onerror = () => {};
-    rec.onend = () => { if (!stopped) { try { rec.start(); } catch { /* restarting */ } } };
-    try { rec.start(); setWakeListening(true); } catch { /* mic busy */ }
-    return () => { stopped = true; rec.abort(); setWakeListening(false); };
-  }, [prefs.handsFree, prefs.companionName, riding, cState, ask, listen]);
+    rec.onend = () => { if (!done) { try { rec.start(); } catch { /* restarting */ } } };
+    const begin = () => { try { rec.start(); setWakeListening(true); } catch { /* mic busy */ } };
+    // Browsers ask for the mic; do that after the rider's first tap, not the moment the page opens.
+    const kick = () => { if (!done) { sessionStorage.setItem("buddyride.tapped", "1"); begin(); } };
+    if (sessionStorage.getItem("buddyride.tapped")) begin();
+    else window.addEventListener("pointerdown", kick, { once: true });
+    return () => { done = true; window.removeEventListener("pointerdown", kick); rec.abort(); setWakeListening(false); };
+  }, [prefs.handsFree, prefs.companionName, cState, open, ask, listen]);
 
   // ---------------------------------------------------------- ride + check-ins
   const setRiding = useCallback((on: boolean) => {

@@ -58,19 +58,19 @@ export function CityMap({
 export function RouteLine({ d }: { d: string }) {
   return (
     <>
-      <path d={d} stroke="#d4f25a" strokeOpacity={0.18} strokeWidth={12} strokeLinecap="round" fill="none" />
-      <path className="route-dash" d={d} stroke="#d4f25a" strokeWidth={3.5} strokeLinecap="round" strokeDasharray="10 4" fill="none" />
+      <path d={d} stroke="#007aff" strokeOpacity={0.18} strokeWidth={12} strokeLinecap="round" fill="none" />
+      <path className="route-dash" d={d} stroke="#007aff" strokeWidth={3.5} strokeLinecap="round" strokeDasharray="10 4" fill="none" />
     </>
   );
 }
 
 /** Round pin with a person inside, anchored at its tip. */
 export function PersonPin({ style, tone = "lime", bob = false }: { style: CSSProperties; tone?: "lime" | "red"; bob?: boolean }) {
-  const ring = tone === "lime" ? "linear-gradient(180deg,#e4fc80,#c6e647)" : "linear-gradient(180deg,#ff7a7c,#e93537)";
-  const tail = tone === "lime" ? "#c6e647" : "#e93537";
-  const glow = tone === "lime" ? "rgba(212,242,90,.45)" : "rgba(255,77,79,.5)";
-  const glyph = tone === "lime" ? "#d4f25a" : "#ff8a8b";
-  const inner = tone === "lime" ? "#11130f" : "#1a0f0f";
+  const ring = tone === "lime" ? "linear-gradient(180deg,#4da3ff,#0a6cff)" : "linear-gradient(180deg,#ff3b30,#d70015)";
+  const tail = tone === "lime" ? "#0a6cff" : "#d70015";
+  const glow = tone === "lime" ? "rgba(0, 122, 255, .45)" : "rgba(255, 59, 48, .5)";
+  const glyph = tone === "lime" ? "#007aff" : "#ff3b30";
+  const inner = tone === "lime" ? "#ffffff" : "#ffffff";
   return (
     <div style={{ ...style, transform: "translate(-50%, -100%)", pointerEvents: "none" }}>
       <div className="ping" style={{ position: "absolute", left: -2, bottom: -22, width: 44, height: 44, borderRadius: "50%", background: glow }} />
@@ -98,14 +98,14 @@ export function HospitalMarker({ style }: { style: CSSProperties }) {
         height: 26,
         borderRadius: 8,
         background: "#f5f6f0",
-        boxShadow: "0 0 0 3px #0f110d, 0 6px 16px rgba(0,0,0,.5)",
+        boxShadow: "0 0 0 3px #ffffff, 0 6px 16px rgba(0,0,0,.5)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
       }}
       aria-label="Hospital"
     >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0b0c0a" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
         <path d="M12 5v14M5 12h14" />
       </svg>
     </div>

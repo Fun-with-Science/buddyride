@@ -8,10 +8,10 @@ import { Icon, type IconName } from "./Icon";
 import { Orb } from "./Depth";
 
 const KIND: Record<Notice["kind"], { icon: IconName; bg: string; color: string }> = {
-  alert: { icon: "siren", bg: "rgba(255,77,79,.15)", color: "#ff8a8b" },
-  companion: { icon: "mic", bg: "rgba(212,242,90,.12)", color: "var(--lime)" },
+  alert: { icon: "siren", bg: "rgba(255, 59, 48, .15)", color: "#ff3b30" },
+  companion: { icon: "mic", bg: "rgba(0, 122, 255, .12)", color: "var(--accent)" },
   system: { icon: "shield", bg: "rgba(120,170,255,.13)", color: "#9cc0ff" },
-  ride: { icon: "bike", bg: "rgba(212,242,90,.12)", color: "var(--lime)" },
+  ride: { icon: "bike", bg: "rgba(0, 122, 255, .12)", color: "var(--accent)" },
 };
 
 function when(iso: string) {
@@ -48,7 +48,7 @@ export function NotificationList({ onPick }: { onPick?: () => void }) {
                 </div>
                 <span style={{ fontSize: 12, lineHeight: 1.45, color: "var(--muted)" }}>{n.body}</span>
               </div>
-              {!n.read && <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--lime)", flexShrink: 0, alignSelf: "center", boxShadow: "0 0 10px rgba(212,242,90,.8)" }} />}
+              {!n.read && <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--accent)", flexShrink: 0, alignSelf: "center", boxShadow: "0 0 10px rgba(0, 122, 255, .8)" }} />}
             </>
           );
           const style: React.CSSProperties = { borderRadius: 20, padding: "12px 14px", display: "flex", gap: 12, alignItems: "flex-start", color: "var(--text)", opacity: n.read ? 0.72 : 1, textDecoration: "none" };
@@ -87,7 +87,7 @@ export function NotificationsSheet() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            style={{ position: "absolute", inset: 0, background: "rgba(5,6,4,.55)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }}
+            style={{ position: "absolute", inset: 0, background: "rgba(238, 241, 247, .55)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }}
           />
           <motion.section
             role="dialog"
@@ -100,14 +100,14 @@ export function NotificationsSheet() {
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0.5, bottom: 0.05 }}
             onDragEnd={(_, i) => { if (i.offset.y < -60 || i.velocity.y < -400) close(); }}
-            style={{ position: "absolute", left: 0, right: 0, top: 0, maxHeight: "82%", display: "flex", flexDirection: "column", borderRadius: "0 0 30px 30px", background: "linear-gradient(180deg,#171a13,#10120d)", boxShadow: "0 24px 60px rgba(0,0,0,.6), inset 0 -1px 0 rgba(255,255,255,.06)" }}
+            style={{ position: "absolute", left: 0, right: 0, top: 0, maxHeight: "82%", display: "flex", flexDirection: "column", borderRadius: "0 0 30px 30px", background: "linear-gradient(180deg,#ffffff,#10120d)", boxShadow: "0 24px 60px rgba(0,0,0,.6), inset 0 -1px 0 rgba(255,255,255,.06)" }}
           >
             <div style={{ padding: "54px 16px 12px", display: "flex", alignItems: "center", gap: 12 }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
                 <span className="mono" style={{ fontSize: 9, color: "var(--dim)" }}>{app.unread ? `${app.unread} unread` : "All caught up"}</span>
                 <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: "-.03em" }}>Notifications</h2>
               </div>
-              {app.unread > 0 && <button type="button" className="neu-btn" onClick={app.markAllRead} style={{ height: 34, padding: "0 12px", borderRadius: 999, color: "var(--lime)", fontSize: 12 }}>Mark all read</button>}
+              {app.unread > 0 && <button type="button" className="neu-btn" onClick={app.markAllRead} style={{ height: 34, padding: "0 12px", borderRadius: 999, color: "var(--accent)", fontSize: 12 }}>Mark all read</button>}
               <button type="button" className="neu-btn icon-btn" aria-label="Close notifications" onClick={close}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
               </button>

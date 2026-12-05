@@ -65,7 +65,7 @@ const TOOLS: Anthropic.Tool[] = [
 ];
 
 function systemPrompt(c: CompanionContext) {
-  return `You are ${c.companionName}, the voice companion inside Accidiox, a safety app for two-wheeler riders in India. The rider hears you through a helmet earpiece.
+  return `You are ${c.companionName}, the voice companion inside BuddyRide, a safety app for two-wheeler riders in India. The rider hears you through a helmet earpiece.
 
 How you speak:
 - One or two short spoken sentences, under 35 words. No lists, markdown or emoji. Numbers as words a person would say.

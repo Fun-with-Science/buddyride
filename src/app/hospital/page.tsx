@@ -63,13 +63,13 @@ export default function HospitalConsole() {
 
   return (
     <div style={{ minHeight: "100dvh", background: "var(--bg)", padding: 16, display: "flex", flexWrap: "wrap", gap: 16 }}>
-      <nav className="glass" aria-label="Console sections" style={{ flex: "1 1 76px", maxWidth: 76, minWidth: 76, borderRadius: 28, padding: "14px 0", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+      <nav className="glass solid solid" aria-label="Console sections" style={{ flex: "1 1 76px", maxWidth: 76, minWidth: 76, borderRadius: 28, padding: "14px 0", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
         <span style={{ width: 48, height: 48, borderRadius: 16, background: "#f5f6f0", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 18 }} aria-label="Accidiox">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0b0c0a" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z" /><path d="M12 8.5v7M8.5 12h7" /></svg>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z" /><path d="M12 8.5v7M8.5 12h7" /></svg>
         </span>
         {([["live", "pulse", "Live incidents"], ["map", "map", "Map"], ["beds", "bed", "Beds"], ["history", "clock", "History"]] as [typeof nav, IconName, string][]).map(([k, icon, label]) => (
-          <button key={k} type="button" aria-label={label} aria-current={nav === k ? "page" : undefined} onClick={() => setNav(k)} className="press" style={{ position: "relative", width: 48, height: 48, borderRadius: 16, border: 0, background: "transparent", color: nav === k ? "#0b0c0a" : "var(--dim)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            {nav === k && <motion.span layoutId="hosp-nav" transition={{ type: "spring", stiffness: 420, damping: 32 }} style={{ position: "absolute", inset: 0, borderRadius: 16, background: "var(--lime)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.6), 0 8px 18px -8px rgba(212,242,90,.7)" }} />}
+          <button key={k} type="button" aria-label={label} aria-current={nav === k ? "page" : undefined} onClick={() => setNav(k)} className="press" style={{ position: "relative", width: 48, height: 48, borderRadius: 16, border: 0, background: "transparent", color: nav === k ? "#ffffff" : "var(--dim)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            {nav === k && <motion.span layoutId="hosp-nav" transition={{ type: "spring", stiffness: 420, damping: 32 }} style={{ position: "absolute", inset: 0, borderRadius: 16, background: "var(--accent)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.6), 0 8px 18px -8px rgba(0, 122, 255, .7)" }} />}
             <span style={{ position: "relative", display: "flex" }}><Icon name={icon} size={21} stroke={1.9} /></span>
           </button>
         ))}
@@ -77,32 +77,32 @@ export default function HospitalConsole() {
         <span title="Duty doctor" style={{ width: 40, height: 40, borderRadius: "50%", background: "#e9d8ff", color: "#2c1d47", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 600 }}>DR</span>
       </nav>
 
-      <main style={{ flex: "999 1 560px", minWidth: 0, position: "relative", borderRadius: 30, overflow: "hidden", minHeight: "calc(100dvh - 32px)", background: "#0f110d" }}>
+      <main style={{ flex: "999 1 560px", minWidth: 0, position: "relative", borderRadius: 30, overflow: "hidden", minHeight: "calc(100dvh - 32px)", background: "#e9edf2" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/map/city.jpg" alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+        <img src="/map/city.jpg" alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: "invert(1) hue-rotate(180deg) saturate(0.35) brightness(1.06) contrast(0.9)" }} />
         <svg width="100%" height="100%" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style={{ position: "absolute", inset: 0 }}>
           <text x="660" y="330" fill="rgba(245,246,240,.36)" fontFamily="var(--font-num)" fontSize="10" letterSpacing="3.5">BEJAI</text>
           <text x="470" y="200" fill="rgba(245,246,240,.3)" fontFamily="var(--font-num)" fontSize="10" letterSpacing="3.5">KADRI</text>
           <text x="840" y="230" fill="rgba(245,246,240,.3)" fontFamily="var(--font-num)" fontSize="10" letterSpacing="3.5">KAPIKAD</text>
-          <rect x="778" y="282" width="24" height="24" rx="8" fill="#f5f6f0" stroke="#0f110d" strokeWidth="3" />
-          <path d="M790 288v12M784 294h12" stroke="#0b0c0a" strokeWidth="2.6" strokeLinecap="round" />
+          <rect x="778" y="282" width="24" height="24" rx="8" fill="#f5f6f0" stroke="#ffffff" strokeWidth="3" />
+          <path d="M790 288v12M784 294h12" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
           {sel && sel.status !== "cancelled" && (
             <>
-              <path d={WORLD.route} stroke="#d4f25a" strokeOpacity=".18" strokeWidth="14" strokeLinecap="round" fill="none" />
-              <path className="route-dash" d={WORLD.route} stroke="#d4f25a" strokeWidth="4" strokeLinecap="round" strokeDasharray="14 6" fill="none" />
-              <circle className="ping" cx="600" cy="380" r="18" fill="rgba(255,77,79,.45)" style={{ transformBox: "fill-box", transformOrigin: "center" }} />
-              <path d="M594 374 L600 382 L606 374 Z" fill="#e93537" />
-              <circle cx="600" cy="354" r="20" fill="#e93537" />
-              <circle cx="600" cy="354" r="17" fill="#1a0f0f" />
-              <circle cx="600" cy="349" r="4.6" fill="#ff8a8b" />
-              <path d="M591.5 363.5 a8.5 8.5 0 0 1 17 0 z" fill="#ff8a8b" />
+              <path d={WORLD.route} stroke="#007aff" strokeOpacity=".18" strokeWidth="14" strokeLinecap="round" fill="none" />
+              <path className="route-dash" d={WORLD.route} stroke="#007aff" strokeWidth="4" strokeLinecap="round" strokeDasharray="14 6" fill="none" />
+              <circle className="ping" cx="600" cy="380" r="18" fill="rgba(255, 59, 48, .45)" style={{ transformBox: "fill-box", transformOrigin: "center" }} />
+              <path d="M594 374 L600 382 L606 374 Z" fill="#d70015" />
+              <circle cx="600" cy="354" r="20" fill="#d70015" />
+              <circle cx="600" cy="354" r="17" fill="#ffffff" />
+              <circle cx="600" cy="349" r="4.6" fill="#ff3b30" />
+              <path d="M591.5 363.5 a8.5 8.5 0 0 1 17 0 z" fill="#ff3b30" />
               <rect x="628" y="340" width="190" height="44" rx="14" fill="rgba(20,22,17,.88)" stroke="rgba(255,255,255,.1)" />
               <text x="642" y="358" fill="#f5f6f0" fontFamily="var(--font-ui)" fontSize="12.5" fontWeight="600">{sel.rider.name.split(" ")[0]} · {sel.place.split(",")[0]}</text>
-              <text x="642" y="374" fill="#d4f25a" fontFamily="var(--font-num)" fontSize="9" letterSpacing="1">{sel.hospital ? `AMBULANCE ETA ${sel.hospital.etaMin} MIN` : `${sel.distanceKm} KM FROM YOU`}</text>
+              <text x="642" y="374" fill="#007aff" fontFamily="var(--font-num)" fontSize="9" letterSpacing="1">{sel.hospital ? `AMBULANCE ETA ${sel.hospital.etaMin} MIN` : `${sel.distanceKm} KM FROM YOU`}</text>
               {sel.status === "enroute" && (
                 <g>
-                  <circle r="13" fill="#d4f25a" stroke="#0f110d" strokeWidth="4" />
-                  <path d="M-5 0h10M0 -5v10" stroke="#0b0c0a" strokeWidth="2.6" strokeLinecap="round" />
+                  <circle r="13" fill="#007aff" stroke="#ffffff" strokeWidth="4" />
+                  <path d="M-5 0h10M0 -5v10" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
                   <animateMotion dur="12s" repeatCount="indefinite" path={WORLD.routeBack} />
                 </g>
               )}
@@ -112,22 +112,22 @@ export default function HospitalConsole() {
 
         <div style={{ position: "relative", padding: 18, display: "flex", flexDirection: "column", gap: 16, minHeight: "calc(100dvh - 32px)" }}>
           <header style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-            <div className="glass" style={{ borderRadius: 999, height: 44, padding: "0 18px", display: "flex", alignItems: "center", gap: 12 }}>
+            <div className="glass solid solid" style={{ borderRadius: 999, height: 44, padding: "0 18px", display: "flex", alignItems: "center", gap: 12 }}>
               <h1 style={{ margin: 0, fontSize: 15, fontWeight: 600, letterSpacing: "-.02em" }}>{HOSPITAL_NAME}</h1>
               <span style={{ width: 1, height: 18, background: "rgba(255,255,255,.14)" }} />
               <span style={{ fontSize: 13, color: "var(--muted)" }}>Emergency console</span>
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              <Capacity label="ER beds" free={4} total={6} color="var(--lime)" />
-              <Capacity label="ICU" free={1} total={3} color="#ffb547" />
-              <span className="glass mono" style={{ borderRadius: 999, height: 44, padding: "0 14px", display: "inline-flex", alignItems: "center", gap: 8, fontSize: 10, color: "var(--lime)" }}>
-                <span className="blink" style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--lime)" }} />Receiving alerts
+              <Capacity label="ER beds" free={4} total={6} color="var(--accent)" />
+              <Capacity label="ICU" free={1} total={3} color="#ff9500" />
+              <span className="glass solid mono" style={{ borderRadius: 999, height: 44, padding: "0 14px", display: "inline-flex", alignItems: "center", gap: 8, fontSize: 10, color: "var(--accent)" }}>
+                <span className="blink" style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--accent)" }} />Receiving alerts
               </span>
             </div>
           </header>
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16, flex: 1, alignItems: "stretch" }}>
-            <section className="glass rise" style={{ flex: "1 1 290px", maxWidth: 340, minWidth: 0, borderRadius: 28, padding: 18, display: "flex", flexDirection: "column", gap: 10, alignSelf: "flex-start" }}>
+            <section className="glass solid rise" style={{ flex: "1 1 290px", maxWidth: 340, minWidth: 0, borderRadius: 28, padding: 18, display: "flex", flexDirection: "column", gap: 10, alignSelf: "flex-start" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                 <h2 className="mono" style={{ margin: 0, fontSize: 10, fontWeight: 500, color: "var(--muted)" }}>Incoming</h2>
                 <span className="mono" style={{ fontSize: 9.5, color: "var(--dim)" }}>Today · {incidents.length}</span>
@@ -143,10 +143,10 @@ export default function HospitalConsole() {
             <div style={{ flex: "999 1 120px", minWidth: 0 }} />
 
             {sel && (
-              <motion.section key={sel.id} className="glass" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }} style={{ flex: "1 1 340px", maxWidth: 410, minWidth: 0, borderRadius: 28, padding: 20, display: "flex", flexDirection: "column", gap: 15 }}>
+              <motion.section key={sel.id} className="glass solid solid" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }} style={{ flex: "1 1 340px", maxWidth: 410, minWidth: 0, borderRadius: 28, padding: 20, display: "flex", flexDirection: "column", gap: 15 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <span className="chip chip-lime" style={{ height: 28 }}><Icon name="sparkle" size={13} stroke={2} />AI trauma summary</span>
-                  <span className="chip" style={{ height: 28, background: sel.severity === "high" ? "rgba(255,77,79,.16)" : "rgba(255,181,71,.16)", color: sel.severity === "high" ? "#ff9a9b" : "#ffcf87" }}>Severity {sel.severity}</span>
+                  <span className="chip chip-accent" style={{ height: 28 }}><Icon name="sparkle" size={13} stroke={2} />AI trauma summary</span>
+                  <span className="chip" style={{ height: 28, background: sel.severity === "high" ? "rgba(255, 59, 48, .16)" : "rgba(255,181,71,.16)", color: sel.severity === "high" ? "#ff3b30" : "#ffcf87" }}>Severity {sel.severity}</span>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                   <span style={{ fontSize: 15, fontWeight: 600, letterSpacing: "-.01em" }}>{sel.rider.name}{sel.sample ? " (sample)" : ""}</span>
@@ -165,10 +165,10 @@ export default function HospitalConsole() {
                     const on = selChecks[n];
                     return (
                       <button key={item} type="button" aria-pressed={on} onClick={() => setChecks((c) => { const next = [...selChecks]; next[n] = !on; return { ...c, [sel.id]: next }; })}
-                        style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 11px", borderRadius: 13, border: `1px solid ${on ? "rgba(212,242,90,.25)" : "rgba(255,255,255,.07)"}`, background: on ? "rgba(212,242,90,.07)" : "rgba(255,255,255,.03)", fontSize: 12.5, fontWeight: 500, textAlign: "left", cursor: "pointer", transition: "background .3s, border-color .3s" }}>
-                        <span style={{ width: 20, height: 20, borderRadius: 7, border: `1.5px solid ${on ? "var(--lime)" : "rgba(255,255,255,.3)"}`, background: on ? "var(--lime)" : "transparent", display: "flex", alignItems: "center", justifyContent: "center", transition: "all .3s" }}>
+                        style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 11px", borderRadius: 13, border: `1px solid ${on ? "rgba(0, 122, 255, .25)" : "rgba(255,255,255,.07)"}`, background: on ? "rgba(0, 122, 255, .07)" : "rgba(255,255,255,.03)", fontSize: 12.5, fontWeight: 500, textAlign: "left", cursor: "pointer", transition: "background .3s, border-color .3s" }}>
+                        <span style={{ width: 20, height: 20, borderRadius: 7, border: `1.5px solid ${on ? "var(--accent)" : "rgba(255,255,255,.3)"}`, background: on ? "var(--accent)" : "transparent", display: "flex", alignItems: "center", justifyContent: "center", transition: "all .3s" }}>
                           <motion.span initial={false} animate={{ scale: on ? 1 : 0.3, opacity: on ? 1 : 0 }} transition={{ type: "spring", stiffness: 600, damping: 22 }} style={{ display: "flex" }}>
-                            <Icon name="check" size={12} stroke={3.4} color="#0b0c0a" />
+                            <Icon name="check" size={12} stroke={3.4} color="#ffffff" />
                           </motion.span>
                         </span>
                         {item}
@@ -182,8 +182,8 @@ export default function HospitalConsole() {
                 <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: "auto" }}>
                   {sel.status === "sos" && (
                     <>
-                      <button type="button" disabled={busy} className="btn btn-lime btn-knob" style={{ height: 54 }} onClick={() => act({ action: "accept", hospital: HOSPITAL_NAME, etaMin: 8 })}>
-                        <span className="knob"><Icon name="arrowRight" size={19} stroke={2.2} color="var(--lime)" /></span>
+                      <button type="button" disabled={busy} className="btn btn-accent btn-knob" style={{ height: 54 }} onClick={() => act({ action: "accept", hospital: HOSPITAL_NAME, etaMin: 8 })}>
+                        <span className="knob"><Icon name="arrowRight" size={19} stroke={2.2} color="var(--accent)" /></span>
                         <span className="label">Accept &amp; dispatch ambulance</span>
                       </button>
                       <button type="button" disabled={busy || sel.passedBy.includes(HOSPITAL_NAME)} className="btn btn-ghost" style={{ height: 46, fontSize: 13.5, fontWeight: 500 }} onClick={() => act({ action: "pass", hospital: HOSPITAL_NAME })}>
@@ -192,8 +192,8 @@ export default function HospitalConsole() {
                     </>
                   )}
                   {sel.status === "enroute" && sel.hospital?.name === HOSPITAL_NAME && (
-                    <button type="button" disabled={busy} className="btn btn-ghost" style={{ height: 54, boxShadow: "0 0 0 1px rgba(212,242,90,.45)" }} onClick={() => act({ action: "arrive" })}>
-                      <Icon name="check" size={18} stroke={2.2} color="var(--lime)" /> Mark patient arrived
+                    <button type="button" disabled={busy} className="btn btn-ghost" style={{ height: 54, boxShadow: "0 0 0 1px rgba(0, 122, 255, .45)" }} onClick={() => act({ action: "arrive" })}>
+                      <Icon name="check" size={18} stroke={2.2} color="var(--accent)" /> Mark patient arrived
                     </button>
                   )}
                   {sel.status === "enroute" && sel.hospital?.name !== HOSPITAL_NAME && <StatusNote text={`Handled by ${sel.hospital?.name}`} />}
@@ -228,16 +228,16 @@ function IncomingRow({ i, now, active, onSelect }: { i: Incident; now: number; a
       className={open ? "urgent" : undefined}
       style={{
         textAlign: "left", cursor: "pointer", width: "100%", borderRadius: 20, padding: 13,
-        background: open ? "linear-gradient(180deg, rgba(255,77,79,.16), rgba(255,77,79,.07))" : "rgba(255,255,255,.035)",
-        border: `1px solid ${open ? "rgba(255,77,79,.5)" : active ? "rgba(212,242,90,.4)" : "rgba(255,255,255,.06)"}`,
+        background: open ? "linear-gradient(180deg, rgba(255, 59, 48, .16), rgba(255, 59, 48, .07))" : "rgba(255,255,255,.035)",
+        border: `1px solid ${open ? "rgba(255, 59, 48, .5)" : active ? "rgba(0, 122, 255, .4)" : "rgba(255,255,255,.06)"}`,
         display: "flex", flexDirection: "column", gap: 9,
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 10, width: "100%" }}>
-        <span style={{ width: 36, height: 36, borderRadius: "50%", background: open ? "#ffd9b8" : "#2a2d25", color: open ? "#47280d" : "#c9cbc2", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 600, flexShrink: 0 }}>{i.rider.initials}</span>
+        <span style={{ width: 36, height: 36, borderRadius: "50%", background: open ? "#ffd9b8" : "#2a2d25", color: open ? "#47280d" : "#6e6e73", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 600, flexShrink: 0 }}>{i.rider.initials}</span>
         <div style={{ display: "flex", flexDirection: "column", gap: 1, flex: 1, minWidth: 0 }}>
           <span style={{ fontSize: 13.5, fontWeight: 600 }}>{i.rider.name}</span>
-          <span style={{ fontSize: 11.5, color: open ? "#c9cbc2" : "var(--muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{status}</span>
+          <span style={{ fontSize: 11.5, color: open ? "#6e6e73" : "var(--muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{status}</span>
         </div>
         {open ? (
           <span className="mono" style={{ padding: "5px 8px", borderRadius: 999, background: "var(--red)", color: "#fff", fontSize: 9, fontWeight: 600 }}>New</span>
@@ -256,7 +256,7 @@ function IncomingRow({ i, now, active, onSelect }: { i: Incident; now: number; a
 
 function Capacity({ label, free, total, color }: { label: string; free: number; total: number; color: string }) {
   return (
-    <span className="glass" style={{ borderRadius: 999, height: 44, padding: "0 14px", display: "inline-flex", alignItems: "center", gap: 10 }}>
+    <span className="glass solid solid" style={{ borderRadius: 999, height: 44, padding: "0 14px", display: "inline-flex", alignItems: "center", gap: 10 }}>
       <span className="mono" style={{ fontSize: 9.5, color: "var(--muted)" }}>{label}</span>
       <span style={{ display: "flex", gap: 3 }} aria-hidden="true">
         {Array.from({ length: total }, (_, n) => <span key={n} style={{ width: 5, height: 14, borderRadius: 2, background: n < free ? color : "rgba(255,255,255,.14)" }} />)}
@@ -268,8 +268,8 @@ function Capacity({ label, free, total, color }: { label: string; free: number; 
 
 function Fact({ k, v, big, alert }: { k: string; v: string; big?: boolean; alert?: boolean }) {
   return (
-    <div style={{ borderRadius: 16, padding: 11, background: alert ? "rgba(255,77,79,.08)" : "rgba(255,255,255,.045)", border: `1px solid ${alert ? "rgba(255,77,79,.2)" : "rgba(255,255,255,.06)"}`, display: "flex", flexDirection: "column", gap: 6 }}>
-      <span className="mono" style={{ fontSize: 8.5, color: alert ? "#ff9a9b" : "var(--muted)" }}>{k}</span>
+    <div style={{ borderRadius: 16, padding: 11, background: alert ? "rgba(255, 59, 48, .08)" : "rgba(255,255,255,.045)", border: `1px solid ${alert ? "rgba(255, 59, 48, .2)" : "rgba(255,255,255,.06)"}`, display: "flex", flexDirection: "column", gap: 6 }}>
+      <span className="mono" style={{ fontSize: 8.5, color: alert ? "#ff3b30" : "var(--muted)" }}>{k}</span>
       <span style={{ fontSize: big ? 18 : 12.5, fontWeight: 600, lineHeight: 1.15, letterSpacing: big ? "-.02em" : 0, color: alert ? "var(--red-soft)" : "var(--text)" }}>{v}</span>
     </div>
   );
@@ -277,8 +277,8 @@ function Fact({ k, v, big, alert }: { k: string; v: string; big?: boolean; alert
 
 function StatusNote({ text }: { text: string }) {
   return (
-    <div style={{ height: 50, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 13.5, fontWeight: 500, color: "var(--muted)", background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.08)" }}>
-      <Icon name="check" size={16} stroke={2.2} color="var(--lime)" /> {text}
+    <div style={{ height: 50, borderRadius: 999, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 13.5, fontWeight: 500, color: "var(--muted)", background: "rgba(118, 118, 128, .1)", border: "1px solid rgba(60, 60, 67, .12)" }}>
+      <Icon name="check" size={16} stroke={2.2} color="var(--accent)" /> {text}
     </div>
   );
 }

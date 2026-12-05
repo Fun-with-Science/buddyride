@@ -10,6 +10,8 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // Our own native plugin: background crash detection during a ride.
         registerPlugin(CrashGuardPlugin.class);
+        // "Hey Ridey" wake word while the app is open.
+        registerPlugin(WakeWordPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

@@ -18,7 +18,15 @@ const SUGGESTIONS = [
 
 /** Floating 3D orb that opens the companion. */
 export function CompanionButton({ bottom = 98 }: { bottom?: number }) {
-  const { openCompanion, companion } = useApp();
+  const { openCompanion, companion, prefs } = useApp();
+  // A short hint when the wake word starts listening, then just the orb.
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    if (!companion.wakeListening) return;
+    const on = setTimeout(() => setHint(true), 0);
+    const off = setTimeout(() => setHint(false), 4500);
+    return () => { clearTimeout(on); clearTimeout(off); setHint(false); };
+  }, [companion.wakeListening]);
   if (companion.open) return null;
   return (
     <motion.button
@@ -32,9 +40,14 @@ export function CompanionButton({ bottom = 98 }: { bottom?: number }) {
       style={{ position: "absolute", right: 18, bottom, zIndex: 25, width: 58, height: 58, border: 0, padding: 0, background: "none", cursor: "pointer", borderRadius: "50%" }}
     >
       <Orb size={58} state={companion.state === "idle" ? "idle" : companion.state} />
-      {companion.wakeListening && (
-        <span className="mono" style={{ position: "absolute", right: 64, top: 18, whiteSpace: "nowrap", fontSize: 8.5, color: "var(--lime)", background: "rgba(9,10,8,.8)", padding: "4px 8px", borderRadius: 999 }}>Say “Hey Rider”</span>
-      )}
+      <AnimatePresence>
+        {hint && (
+          <motion.span key="hint" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} className="mono glass solid"
+            style={{ position: "absolute", right: 66, top: 15, whiteSpace: "nowrap", fontSize: 9, color: "var(--text)", padding: "6px 10px", borderRadius: 999 }}>
+            Say “Hey {prefs.companionName}”
+          </motion.span>
+        )}
+      </AnimatePresence>
     </motion.button>
   );
 }
@@ -73,7 +86,7 @@ export function CompanionSheet() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 40, scale: 0.98 }}
           transition={{ type: "spring", stiffness: 300, damping: 32 }}
-          style={{ position: "absolute", inset: 0, zIndex: 50, display: "flex", flexDirection: "column", background: "radial-gradient(120% 70% at 50% 0%, rgba(212,242,90,.14), rgba(9,10,8,.96) 55%), #090a08", backdropFilter: "blur(20px)" }}
+          style={{ position: "absolute", inset: 0, zIndex: 50, display: "flex", flexDirection: "column", background: "radial-gradient(120% 70% at 50% 0%, rgba(0, 122, 255, .14), rgba(246, 247, 251, .97) 55%), #eef1f7", backdropFilter: "blur(20px)" }}
         >
           <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "56px 16px 0" }}>
             <button type="button" className="neu-btn icon-btn" aria-label="Close" onClick={app.closeCompanion}><Icon name="chevronLeft" size={20} /></button>
@@ -96,7 +109,7 @@ export function CompanionSheet() {
             >
               <Orb size={132} state={companion.state} />
             </motion.button>
-            <motion.span key={status} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="mono" style={{ fontSize: 9.5, color: companion.state === "idle" ? "var(--dim)" : "var(--lime)" }}>
+            <motion.span key={status} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="mono" style={{ fontSize: 9.5, color: companion.state === "idle" ? "var(--dim)" : "var(--accent)" }}>
               {status}
             </motion.span>
           </div>
@@ -118,8 +131,8 @@ export function CompanionSheet() {
                   maxWidth: "84%",
                   padding: "10px 14px",
                   borderRadius: m.role === "user" ? "18px 18px 6px 18px" : "18px 18px 18px 6px",
-                  background: m.role === "user" ? "linear-gradient(180deg,#e4fc80,#c6e647)" : undefined,
-                  color: m.role === "user" ? "#0b0c0a" : m.error ? "var(--red-soft)" : "var(--text)",
+                  background: m.role === "user" ? "linear-gradient(180deg,#4da3ff,#0a6cff)" : undefined,
+                  color: m.role === "user" ? "#ffffff" : m.error ? "var(--red-soft)" : "var(--text)",
                   fontSize: 13.5,
                   lineHeight: 1.45,
                   fontWeight: m.role === "user" ? 500 : 400,
@@ -129,12 +142,12 @@ export function CompanionSheet() {
               </motion.div>
             ))}
             {companion.interim && (
-              <div style={{ alignSelf: "flex-end", maxWidth: "84%", padding: "10px 14px", borderRadius: "18px 18px 6px 18px", background: "rgba(212,242,90,.15)", color: "var(--lime)", fontSize: 13.5 }}>{companion.interim}…</div>
+              <div style={{ alignSelf: "flex-end", maxWidth: "84%", padding: "10px 14px", borderRadius: "18px 18px 6px 18px", background: "rgba(0, 122, 255, .15)", color: "var(--accent)", fontSize: 13.5 }}>{companion.interim}…</div>
             )}
             {companion.state === "thinking" && (
               <div className="neu" style={{ alignSelf: "flex-start", padding: "12px 16px", borderRadius: "18px 18px 18px 6px", display: "flex", gap: 5 }}>
                 {[0, 1, 2].map((i) => (
-                  <motion.span key={i} animate={{ y: [0, -4, 0], opacity: [0.4, 1, 0.4] }} transition={{ duration: 0.9, repeat: Infinity, delay: i * 0.15 }} style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--lime)" }} />
+                  <motion.span key={i} animate={{ y: [0, -4, 0], opacity: [0.4, 1, 0.4] }} transition={{ duration: 0.9, repeat: Infinity, delay: i * 0.15 }} style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--accent)" }} />
                 ))}
               </div>
             )}
@@ -152,9 +165,9 @@ export function CompanionSheet() {
             <label htmlFor="companion-input" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Message {prefs.companionName}</label>
             <input id="companion-input" className="field" placeholder={`Message ${prefs.companionName}…`} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" style={{ height: 50, borderRadius: 999, paddingLeft: 18 }} />
             {text.trim() ? (
-              <button type="submit" className="btn btn-lime" aria-label="Send" style={{ width: 50, height: 50, padding: 0, flexShrink: 0 }}><Icon name="arrowRight" size={20} stroke={2.2} /></button>
+              <button type="submit" className="btn btn-accent" aria-label="Send" style={{ width: 50, height: 50, padding: 0, flexShrink: 0 }}><Icon name="arrowRight" size={20} stroke={2.2} /></button>
             ) : (
-              <button type="button" className="neu-btn" aria-label="Speak" onClick={() => app.listen()} style={{ width: 50, height: 50, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: companion.state === "listening" ? "var(--lime)" : "var(--text)" }}>
+              <button type="button" className="neu-btn" aria-label="Speak" onClick={() => app.listen()} style={{ width: 50, height: 50, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: companion.state === "listening" ? "var(--accent)" : "var(--text)" }}>
                 <Icon name="mic" size={20} stroke={1.9} />
               </button>
             )}

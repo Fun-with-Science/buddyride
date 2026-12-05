@@ -132,7 +132,7 @@ function Row({ children }: { children: React.ReactNode }) {
 
 function CloseBtn({ onClose }: { onClose: () => void }) {
   return (
-    <button type="button" aria-label="Close" onClick={(e) => { e.stopPropagation(); onClose(); }} style={{ ...ctlBtn, width: 28, height: 28, borderRadius: "50%", background: "rgba(255,255,255,.1)", color: "#c9cbc2", flexShrink: 0 }}>
+    <button type="button" aria-label="Close" onClick={(e) => { e.stopPropagation(); onClose(); }} style={{ ...ctlBtn, width: 28, height: 28, borderRadius: "50%", background: "rgba(255,255,255,.1)", color: "#6e6e73", flexShrink: 0 }}>
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
     </button>
   );
@@ -161,7 +161,7 @@ function RidePill() {
   return (
     <Row>
       <span className="blink" style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--red)", marginLeft: 4 }} />
-      <span className="tnum mono" style={{ fontSize: 11, color: "var(--lime)", marginRight: 6 }}>{String(Math.floor(s / 60)).padStart(2, "0")}:{String(s % 60).padStart(2, "0")}</span>
+      <span className="tnum mono" style={{ fontSize: 11, color: "var(--accent)", marginRight: 6 }}>{String(Math.floor(s / 60)).padStart(2, "0")}:{String(s % 60).padStart(2, "0")}</span>
     </Row>
   );
 }
@@ -180,11 +180,11 @@ function NavPill() {
   const step = nav.steps[Math.min(navStep + 1, nav.steps.length - 1)];
   return (
     <Row>
-      <span style={{ width: 24, height: 24, borderRadius: 8, background: "var(--lime)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0b0c0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={turnIcon(step.text)} /></svg>
+      <span style={{ width: 24, height: 24, borderRadius: 8, background: "var(--accent)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={turnIcon(step.text)} /></svg>
       </span>
       <span style={{ fontSize: 11.5, fontWeight: 600, flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{step.text}</span>
-      <span className="tnum mono" style={{ fontSize: 10, color: "var(--lime)", marginRight: 6 }}>{fmtDist(nav.steps[navStep]?.distanceM ?? 0)}</span>
+      <span className="tnum mono" style={{ fontSize: 10, color: "var(--accent)", marginRight: 6 }}>{fmtDist(nav.steps[navStep]?.distanceM ?? 0)}</span>
     </Row>
   );
 }
@@ -198,8 +198,8 @@ function NavExpanded({ onClose }: { onClose: () => void }) {
   return (
     <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10, height: "100%" }}>
       <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-        <span style={{ width: 44, height: 44, borderRadius: 14, background: "var(--lime)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0b0c0a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={turnIcon(step.text)} /></svg>
+        <span style={{ width: 44, height: 44, borderRadius: 14, background: "var(--accent)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={turnIcon(step.text)} /></svg>
         </span>
         <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}>
           <span style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.2 }}>{step.text}</span>
@@ -220,7 +220,7 @@ function Art({ np, size }: { np: NonNullable<NowPlaying>; size: number }) {
     // eslint-disable-next-line @next/next/no-img-element
     <img src={np.art} alt="" width={size} height={size} style={{ borderRadius: size > 30 ? 12 : 7, objectFit: "cover", flexShrink: 0 }} />
   ) : (
-    <span style={{ width: size, height: size, borderRadius: size > 30 ? 12 : 7, flexShrink: 0, background: np.source === "spotify" ? "linear-gradient(135deg,#1ed760,#0b6b30)" : "linear-gradient(135deg,#d4f25a,#6f8a17)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <span style={{ width: size, height: size, borderRadius: size > 30 ? 12 : 7, flexShrink: 0, background: np.source === "spotify" ? "linear-gradient(135deg,#1ed760,#0b6b30)" : "linear-gradient(135deg,#007aff,#6f8a17)", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <svg width={size * 0.5} height={size * 0.5} viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M9 18V6l11-2v12" stroke="#fff" strokeWidth="2" fill="none" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></svg>
     </span>
   );
@@ -273,14 +273,14 @@ function MusicExpanded({ np, onClose }: { np: NonNullable<NowPlaying>; onClose: 
           style={{ flex: 1, height: 14, display: "flex", alignItems: "center", cursor: "pointer" }}
         >
           <div style={{ width: "100%", height: 4, borderRadius: 4, background: "rgba(255,255,255,.14)", overflow: "hidden" }}>
-            <div style={{ width: `${pct}%`, height: 4, background: "var(--lime)", transition: "width .25s linear" }} />
+            <div style={{ width: `${pct}%`, height: 4, background: "var(--accent)", transition: "width .25s linear" }} />
           </div>
         </div>
         <span className="mono tnum" style={{ fontSize: 9, color: "var(--dim)", width: 26, textAlign: "right" }}>{fmtTime(np.durationMs)}</span>
       </div>
       <div style={{ display: "flex", justifyContent: "center", gap: 26, alignItems: "center", position: "relative" }}>
         <button type="button" aria-label="Previous" onClick={(e) => ctl(e, "previous")} style={ctlBtn}><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z" /></svg></button>
-        <button type="button" aria-label={np.playing ? "Pause" : "Play"} onClick={(e) => ctl(e, np.playing ? "pause" : "resume")} style={{ ...ctlBtn, width: 42, height: 42, borderRadius: "50%", background: "var(--text)", color: "#0b0c0a" }}>
+        <button type="button" aria-label={np.playing ? "Pause" : "Play"} onClick={(e) => ctl(e, np.playing ? "pause" : "resume")} style={{ ...ctlBtn, width: 42, height: 42, borderRadius: "50%", background: "var(--text)", color: "#ffffff" }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={np.playing ? PAUSE : PLAY} /></svg>
         </button>
         <button type="button" aria-label="Next" onClick={(e) => ctl(e, "next")} style={ctlBtn}><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg></button>

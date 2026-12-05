@@ -60,12 +60,12 @@ export function SlideToStart({
       <motion.span className="slide-trail" style={{ width: trailWidth }} />
       <motion.span className="slide-text" style={{ opacity: idleOpacity, paddingLeft: 40 }}>
         Slide to start ride
-        <svg className="chev" width="26" height="12" viewBox="0 0 30 14" fill="none" stroke="#0b0c0a" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg className="chev" width="26" height="12" viewBox="0 0 30 14" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M3 2l5 5-5 5" /><path d="M12 2l5 5-5 5" /><path d="M21 2l5 5-5 5" />
         </svg>
       </motion.span>
       <motion.span className="slide-text tnum" style={{ opacity: activeOpacity, color: "var(--text)", paddingRight: 44 }}>
-        <span className="live" style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--lime)" }} />
+        <span className="live" style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--accent)" }} />
         {activeLabel}
       </motion.span>
       <motion.button
@@ -87,9 +87,9 @@ export function SlideToStart({
         }}
       >
         {active ? (
-          <span style={{ width: 13, height: 13, borderRadius: 3, background: "#0b0c0a" }} />
+          <span style={{ width: 13, height: 13, borderRadius: 3, background: "#ffffff" }} />
         ) : (
-          <Icon name="arrowRight" size={20} stroke={2.2} color="var(--lime)" />
+          <Icon name="arrowRight" size={20} stroke={2.2} color="var(--accent)" />
         )}
       </motion.button>
     </div>

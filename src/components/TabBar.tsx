@@ -17,7 +17,7 @@ const TABS: { key: TabKey; label: string; icon: IconName }[] = [
 const spring = { type: "spring", stiffness: 360, damping: 30, mass: 0.9 } as const;
 
 /**
- * Notched bottom bar. The tapped tab rises into the lime circle and the notch
+ * Notched bottom bar. The tapped tab rises into the blue circle and the notch
  * slides underneath it.
  */
 export function TabBar({ active, onChange }: { active: TabKey; onChange: (k: TabKey) => void }) {
@@ -47,7 +47,7 @@ export function TabBar({ active, onChange }: { active: TabKey; onChange: (k: Tab
             <motion.circle cy={0} r={35} fill="#000" initial={false} animate={{ cx }} transition={spring} />
           </mask>
         </defs>
-        <rect x={0.5} y={0.5} width={w - 1} height={65} rx={24} fill="#171914" stroke="rgba(255,255,255,.08)" mask="url(#tabbar-notch)" />
+        <rect x={0.5} y={0.5} width={w - 1} height={65} rx={24} fill="rgba(255,255,255,.9)" stroke="rgba(60,60,67,.08)" mask="url(#tabbar-notch)" />
       </svg>
 
       <motion.span className="tab-bubble" initial={false} animate={{ x: cx - 27 }} transition={spring}>

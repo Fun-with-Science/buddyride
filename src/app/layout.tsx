@@ -2,17 +2,18 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/AppProvider";
+import { Boot } from "@/components/Boot";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 const display = Instrument_Serif({ variable: "--font-display", subsets: ["latin"], weight: "400", style: ["normal", "italic"] });
 
 export const metadata: Metadata = {
-  title: "Accidiox",
+  title: "BuddyRide",
   description: "Crash detection and emergency response for two-wheeler riders",
   applicationName: "BuddyRide",
   // iPhone: Add to Home Screen opens full screen with its own icon and name.
-  appleWebApp: { capable: true, title: "BuddyRide", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "BuddyRide", statusBarStyle: "default" },
   icons: {
     icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
@@ -21,8 +22,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#090a08",
-  colorScheme: "dark",
+  themeColor: "#eef1f7",
+  colorScheme: "light",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       )}
       <body>
         <AppProvider>{children}</AppProvider>
+        <Boot />
       </body>
     </html>
   );
