@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
+import { isAdmin } from "@/lib/server/admin";
 import { limit } from "@/lib/server/ratelimit";
 import { createIncident, listIncidents } from "@/lib/store";
 import type { RiderProfile, VoiceCheck } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+/** The full list holds every rider's name, blood group and GPS position: hospital staff only. */
+export async function GET(req: Request) {
+  if (!isAdmin(req)) return NextResponse.json({ error: "Sign in as hospital staff to see alerts" }, { status: 401 });
   return NextResponse.json({ incidents: await listIncidents() });
 }
 
@@ -31,6 +34,9 @@ function sanitizeRider(r: unknown): RiderProfile {
 const VOICE: VoiceCheck[] = ["no_response", "safe", "help", "unavailable"];
 
 export async function POST(req: Request) {
+  // A real rider sends one alert; this stops a script from flooding the hospital screen.
+  const blocked = limit(req, "incident-create", 6);
+  if (blocked) return blocked;
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
   // A crash alert without a real position is useless to a hospital; the app always sends one.

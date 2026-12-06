@@ -109,7 +109,8 @@ export async function createIncident(input: NewIncidentInput): Promise<Incident>
     voiceCheck: input.voiceCheck,
   };
   const incident: Incident = {
-    id: randomUUID().slice(0, 8),
+    // 20 random hex characters: the tracking link is unguessable (old 8-character links keep working).
+    id: randomUUID().replace(/-/g, "").slice(0, 20),
     ...draft,
     ...buildTraumaSummary(draft),
     contact: contacts[0] ?? { name: "No family contact added", relation: "", phone: "" },

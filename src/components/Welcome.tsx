@@ -76,7 +76,9 @@ export function AuthScreen() {
   };
 
   return (
-    <div className="screen" style={{ display: "flex", flexDirection: "column", justifyContent: "center", padding: "36px 22px 40px", gap: 26 }}>
+    <div className="screen" style={{ display: "flex", flexDirection: "column", padding: "36px 22px 40vh", gap: 26 }}>
+      {/* margin:auto centres the form when there is room, and still lets it scroll from the top when the keyboard or a browser popup takes space (justify-content:center would cut the top off). The 40vh of bottom space lets the password field scroll above those popups. */}
+      <div style={{ margin: "auto 0", display: "flex", flexDirection: "column", gap: 26 }}>
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }}>
         <Wordmark />
         <p style={{ margin: "12px auto 0", maxWidth: 270, textAlign: "center", fontSize: 13.5, lineHeight: 1.5, color: "var(--muted)" }}>
@@ -103,11 +105,13 @@ export function AuthScreen() {
             </motion.div>
           )}
         </AnimatePresence>
-        <Field label="Email" value={email} onChange={setEmail} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" />
+        <Field label="Email" value={email} onChange={setEmail} type="email" inputMode="email" autoComplete="username" placeholder="you@example.com" />
         <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span className="mono" style={{ fontSize: 8.5, color: "var(--dim)" }}>Password</span>
           <span style={{ position: "relative", display: "flex" }}>
-            <input className="field" type={show ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "signup" ? "new-password" : "current-password"} placeholder="At least 8 characters" style={{ paddingRight: 64 }} />
+            {/* key={mode}: a fresh input per tab, so the browser's password manager offers "suggest a strong password" only when creating an account. onFocus lifts the field to the top so the browser's own popup never covers it. */}
+            <input key={mode} id="auth-password" name="password" className="field" type={show ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "signup" ? "new-password" : "current-password"} placeholder="At least 8 characters" style={{ paddingRight: 64, scrollMarginTop: 120 }}
+              onFocus={(e) => { const el = e.currentTarget; window.setTimeout(() => el.scrollIntoView({ block: "start", behavior: "smooth" }), 280); }} />
             <button type="button" onClick={() => setShow((v) => !v)} style={{ position: "absolute", right: 6, top: 6, height: 34, padding: "0 10px", border: 0, borderRadius: 10, background: "none", color: "var(--accent)", font: "600 12px var(--font-ui)", cursor: "pointer" }}>{show ? "Hide" : "Show"}</button>
           </span>
         </label>
@@ -124,6 +128,7 @@ export function AuthScreen() {
       <p style={{ margin: 0, textAlign: "center", fontSize: 11, color: "var(--dim)", lineHeight: 1.5 }}>
         Your medical details and contacts are private to your account and shared only in an emergency.
       </p>
+      </div>
     </div>
   );
 }
