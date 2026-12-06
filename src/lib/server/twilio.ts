@@ -1,16 +1,14 @@
 import "server-only";
 
 /**
- * Twilio: automatic WhatsApp messages, SMS and phone calls, sent from the server so the
- * rider's phone needs no extra taps. Needs TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and
- * TWILIO_FROM (a Twilio phone number, for SMS and calls). WhatsApp uses
- * TWILIO_WHATSAPP_FROM, which defaults to Twilio's shared sandbox number.
+ * Twilio: automatic SMS and phone calls, sent from the server so the rider's phone needs no
+ * extra taps. Needs TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM (a Twilio phone
+ * number). WhatsApp does not use Twilio: it goes through Meta's Cloud API (whatsapp.ts).
  * Without the keys every function returns { ok: false, reason: "not-configured" }.
  */
 const SID = process.env.TWILIO_ACCOUNT_SID ?? "";
 const TOKEN = process.env.TWILIO_AUTH_TOKEN ?? "";
 const FROM = process.env.TWILIO_FROM ?? "";
-const WA_FROM = process.env.TWILIO_WHATSAPP_FROM || "whatsapp:+14155238886";
 const COUNTRY = process.env.DEFAULT_COUNTRY_CODE || "+91";
 
 export const twilioReady = !!(SID && TOKEN);
@@ -42,12 +40,6 @@ async function post(path: "Messages" | "Calls", params: Record<string, string>):
   } catch {
     return { ok: false, reason: "Twilio could not be reached" };
   }
-}
-
-export async function sendWhatsApp(to: string, body: string): Promise<Sent> {
-  const n = e164(to);
-  if (!n) return { ok: false, reason: "bad number" };
-  return post("Messages", { To: `whatsapp:${n}`, From: WA_FROM, Body: body.slice(0, 1500) });
 }
 
 export async function sendSms(to: string, body: string): Promise<Sent> {
