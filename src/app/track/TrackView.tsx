@@ -75,9 +75,9 @@ export default function TrackView() {
             initial={{ y: 40, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}
-            style={{ position: "relative", marginTop: -34, minHeight: 460, borderRadius: "30px 30px 0 0", background: "#121410", borderTop: "1px solid rgba(60, 60, 67, .12)", boxShadow: "0 -30px 60px rgba(0,0,0,.5)", padding: "12px 18px 24px", display: "flex", flexDirection: "column", gap: 14 }}
+            style={{ position: "relative", marginTop: -34, minHeight: 460, borderRadius: "30px 30px 0 0", background: "linear-gradient(180deg, #ffffff, #f3f5fa)", borderTop: "1px solid rgba(255,255,255,.9)", boxShadow: "0 -24px 50px -20px rgba(31,41,75,.35)", color: "var(--text)", padding: "12px 18px 24px", display: "flex", flexDirection: "column", gap: 14 }}
           >
-            <span style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 4, background: "rgba(255,255,255,.18)" }} />
+            <span style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 4, background: "rgba(60,60,67,.2)" }} />
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <span className="mono" style={{ fontSize: 9, color: cancelled ? "var(--accent)" : "#ff3b30" }}>SOS · {fmt(i.createdAt)} · {i.place}</span>
               <h1 style={{ margin: 0, fontSize: 21, fontWeight: 600, letterSpacing: "-.035em" }}>{cancelled ? `${first} is safe` : `${first}’s emergency`}</h1>
@@ -123,7 +123,7 @@ export default function TrackView() {
                       ) : (
                         <span className={s.current ? "now" : undefined} style={{ width: 22, height: 22, borderRadius: "50%", border: s.current ? "6px solid var(--accent)" : "2px solid var(--dim)", flexShrink: 0 }} />
                       )}
-                      {n < steps.length - 1 && <span style={{ width: 2, flex: 1, minHeight: 10, background: s.done ? "rgba(0, 122, 255, .5)" : "rgba(255,255,255,.12)" }} />}
+                      {n < steps.length - 1 && <span style={{ width: 2, flex: 1, minHeight: 10, background: s.done ? "rgba(0, 122, 255, .5)" : "rgba(60,60,67,.16)" }} />}
                     </span>
                     <span style={{ fontSize: 12.5, fontWeight: s.current ? 600 : 500, flex: 1, paddingBottom: 11 }}>{s.label}</span>
                     <span className="mono" style={{ fontSize: 9, color: s.current ? "var(--accent)" : "var(--dim)", paddingTop: 4 }}>{s.current ? "Now" : s.at}</span>
