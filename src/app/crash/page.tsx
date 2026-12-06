@@ -12,6 +12,7 @@ import { useApp } from "@/components/AppProvider";
 import type { Incident, VoiceCheck } from "@/lib/types";
 import { api, publicUrl } from "@/lib/api";
 import { messenger } from "@/lib/native";
+import { bearer } from "@/lib/supabase";
 
 type Phase = "counting" | "sending" | "sent" | "safe";
 
@@ -57,7 +58,7 @@ function CrashScreen() {
       try {
         const r = await fetch(api("/api/incidents"), {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...(await bearer()) },
           body: JSON.stringify({
             lat: loc?.lat,
             lng: loc?.lng,

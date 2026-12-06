@@ -41,7 +41,7 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "send_message",
-    description: "Message a saved contact. Default is an SMS sent straight from the phone inside the app (no app switch). Use via \"whatsapp\" only if the rider asks for WhatsApp; that opens WhatsApp with the message ready. Set share_location true to add the rider's live location.",
+    description: "Message a saved contact. Default is an SMS sent straight from the phone inside the app (no app switch). Use via \"whatsapp\" only if the rider asks for WhatsApp; it is sent automatically from the server. Set share_location true to add the rider's live location.",
     input_schema: { type: "object", properties: { name: { type: "string" }, text: { type: "string" }, share_location: { type: "boolean" }, via: { type: "string", enum: ["sms", "whatsapp"] } }, required: ["name", "text"], additionalProperties: false },
   },
   { name: "get_weather", description: "Current weather and rain chance for the next 3 hours where the rider is.", input_schema: { type: "object", properties: {}, additionalProperties: false } },
@@ -160,7 +160,7 @@ async function runTool(name: string, input: Record<string, unknown>, c: Companio
         if (str("via") === "whatsapp") {
           if (!c.connectors.whatsapp) return { text: "WhatsApp is turned off in Settings.", error: true };
           actions.push({ type: "whatsapp", name: who.name, phone: who.phone, text });
-          return { text: `WhatsApp opened with the message to ${who.name}; the rider taps send.` };
+          return { text: `WhatsApp message to ${who.name} is being sent automatically.` };
         }
         actions.push({ type: "sms", name: who.name, phone: who.phone, text });
         return { text: `SMS sent to ${who.name} from the phone.` };

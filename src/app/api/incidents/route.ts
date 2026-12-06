@@ -1,15 +1,22 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { isAdmin } from "@/lib/server/admin";
+import { contactsOf, verifyUser } from "@/lib/server/auth";
+import { notifyFamily } from "@/lib/server/notify";
 import { limit } from "@/lib/server/ratelimit";
-import { createIncident, listIncidents } from "@/lib/store";
+import { AUTO_DISPATCH_S } from "@/lib/profile";
+import { createIncident, getHospital, getIncident, listIncidents } from "@/lib/store";
 import type { RiderProfile, VoiceCheck } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 /** The full list holds every rider's name, blood group and GPS position: hospital staff only. */
 export async function GET(req: Request) {
   if (!isAdmin(req)) return NextResponse.json({ error: "Sign in as hospital staff to see alerts" }, { status: 401 });
-  return NextResponse.json({ incidents: await listIncidents() });
+  // Beds are read after the list, because listing can trigger the autopilot, which uses a bed.
+  const incidents = await listIncidents();
+  const hospital = await getHospital();
+  return NextResponse.json({ incidents, hospital });
 }
 
 function sanitizeRider(r: unknown): RiderProfile {
@@ -45,14 +52,28 @@ export async function POST(req: Request) {
   }
   const voiceCheck = VOICE.includes(body.voiceCheck as VoiceCheck) ? (body.voiceCheck as VoiceCheck) : "no_response";
 
+  // A signed-in rider is checked with Supabase; their id and saved contacts come from the database, not from the request.
+  const uid = await verifyUser(req);
+  const rider = { ...sanitizeRider(body.rider), id: uid ?? "" };
+
   const incident = await createIncident({
-    rider: sanitizeRider(body.rider),
+    rider,
     lat: num(body.lat, 0),
     lng: num(body.lng, 0),
     place: typeof body.place === "string" && body.place ? body.place.slice(0, 120) : "Location shared by GPS",
     tiltDeg: num(body.tiltDeg, 88),
     heldSeconds: num(body.heldSeconds, 10),
     voiceCheck,
+  });
+
+  // After the response: alert the family automatically, then let the autopilot step in if no staff member answers.
+  after(async () => {
+    if (uid) {
+      const contacts = await contactsOf(uid);
+      await notifyFamily({ id: incident.id, name: incident.rider.name, place: incident.place, lat: incident.lat, lng: incident.lng, origin: new URL(req.url).origin, contacts });
+    }
+    await new Promise((r) => setTimeout(r, (AUTO_DISPATCH_S + 2) * 1000));
+    await getIncident(incident.id);
   });
   return NextResponse.json({ incident }, { status: 201 });
 }

@@ -24,3 +24,5 @@ export const RECOVERY_TILT_DEG = 55;
 export const CRASH_HOLD_MS = 10_000;
 export const SOS_COUNTDOWN_S = 15;
 export const CLAIM_WINDOW_S = 60;
+/** If no staff member accepts within this many seconds, the AI autopilot dispatches an ambulance (when a bed is free). */
+export const AUTO_DISPATCH_S = 30;

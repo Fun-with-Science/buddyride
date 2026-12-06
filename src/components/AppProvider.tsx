@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname, useRouter } from "next/navigation";
 import type { TabKey } from "./TabBar";
 import { CRASH_HOLD_MS, CRASH_TILT_DEG, EMPTY_RIDER, INDIA_CENTER, RECOVERY_TILT_DEG } from "@/lib/profile";
-import { supabase, supabaseReady } from "@/lib/supabase";
+import { bearer, supabase, supabaseReady } from "@/lib/supabase";
 import { addRide, listRides, loadAccount, saveContacts, saveProfile, type RideRow } from "@/lib/account";
 import type { RiderProfile } from "@/lib/types";
 import type { ChatTurn, CompanionAction, CompanionContext, CompanionReply, LatLng, NavRoute } from "@/lib/companion-types";
@@ -540,9 +540,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             .catch(() => notify({ kind: "alert", title: `Couldn't text ${a.name}`, body: "Allow SMS for BuddyRide in the phone's settings." }));
           break;
         case "whatsapp": {
-          const digits = a.phone.replace(/\D/g, "");
-          window.open(`https://wa.me/${digits}?text=${encodeURIComponent(a.text)}`, "_blank", "noopener");
-          notify({ kind: "companion", title: `WhatsApp to ${a.name}`, body: a.text });
+          // Sent automatically by the server (Twilio). If that isn't set up, open WhatsApp with the message ready.
+          const openChat = () => {
+            const digits = a.phone.replace(/\D/g, "");
+            window.open(`https://wa.me/${digits}?text=${encodeURIComponent(a.text)}`, "_blank", "noopener");
+            notify({ kind: "companion", title: `WhatsApp to ${a.name}`, body: a.text });
+          };
+          bearer()
+            .then((auth) => fetch(api("/api/notify"), { method: "POST", headers: { "Content-Type": "application/json", ...auth }, body: JSON.stringify({ phone: a.phone, text: a.text, via: "whatsapp" }) }))
+            .then((r) => (r.ok ? notify({ kind: "companion", title: `WhatsApp sent to ${a.name}`, body: a.text }) : openChat()))
+            .catch(openChat);
           break;
         }
         case "sos":

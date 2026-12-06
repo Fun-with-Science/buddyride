@@ -24,6 +24,11 @@ export interface RiderProfile {
   contacts: EmergencyContact[];
 }
 
+export type BedKind = "er" | "icu";
+export interface Ward { total: number; free: number }
+/** Beds the hospital has right now, and whether the AI autopilot may dispatch on its own. */
+export interface HospitalState { er: Ward; icu: Ward; auto: boolean }
+
 export interface Incident {
   id: string;
   /** Sample rows seeded for the demo hospital list. */
@@ -40,6 +45,10 @@ export interface Incident {
   createdAt: string;
   status: IncidentStatus;
   hospital?: { name: string; etaMin: number; acceptedAt: string };
+  /** The bed kept for this patient when the ambulance was dispatched. */
+  bed?: BedKind;
+  /** True when the AI autopilot dispatched it because no staff member answered in time. */
+  auto?: boolean;
   arrivedAt?: string;
   passedBy: string[];
   summary: string;

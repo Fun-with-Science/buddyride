@@ -18,3 +18,10 @@ export function supabase(): SupabaseClient {
   }
   return client;
 }
+
+/** The rider's sign-in token, sent to our server routes so they know who is asking. */
+export async function bearer(): Promise<Record<string, string>> {
+  if (!supabaseReady) return {};
+  const { data } = await supabase().auth.getSession();
+  return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};
+}

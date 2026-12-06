@@ -41,6 +41,11 @@ for (const f of files.filter((f) => /api[\\/].*route\.ts$/.test(f))) {
 // 2. Admin-only data must stay admin-only.
 const inc = readFileSync(join(root, "src/app/api/incidents/route.ts"), "utf8");
 check("source", "GET /api/incidents requires admin", /export async function GET[\s\S]{0,200}isAdmin\(req\)/.test(inc));
+for (const [f, re, what] of [
+  ["src/app/api/notify/route.ts", /verifyUser\(req\)[\s\S]*contactsOf\(uid\)/, "notify checks the rider and only texts their own saved contacts"],
+  ["src/app/api/admin/assistant/route.ts", /isAdmin\(req\)/, "assistant requires admin"],
+  ["src/app/api/admin/hospital/route.ts", /isAdmin\(req\)/, "bed editing requires admin"],
+]) check("source", what, re.test(readFileSync(join(root, f), "utf8")));
 const incId = readFileSync(join(root, "src/app/api/incidents/[id]/route.ts"), "utf8");
 check("source", "accept/pass/arrive require admin", /action !== "cancel" && !isAdmin\(req\)/.test(incId));
 
@@ -111,6 +116,13 @@ async function live() {
   check("live", "odd tracking ids are rejected", bogus.status === 404, `HTTP ${bogus.status}`);
   const wrong = await get("/api/admin/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: "definitely-wrong-guard-probe" }) });
   check("live", "wrong admin password is refused", wrong.status === 401 || wrong.status === 429, `HTTP ${wrong.status}`);
+
+  const ai = await get("/api/admin/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ role: "user", content: "hi" }] }) });
+  check("live", "AI assistant is locked without the admin password", ai.status === 401, `HTTP ${ai.status}`);
+  const beds = await get("/api/admin/hospital", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ icu: { free: 99 } }) });
+  check("live", "bed counts are locked without the admin password", beds.status === 401, `HTTP ${beds.status}`);
+  const sms = await get("/api/notify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: "9999999999", text: "hi", via: "sms" }) });
+  check("live", "automatic WhatsApp/SMS needs a signed-in rider", sms.status === 401, `HTTP ${sms.status}`);
 
   const status = await (await get("/api/status")).text();
   check("live", "status page leaks no key", !/(sk-or|sb_secret|eyJ)/.test(status));
