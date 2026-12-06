@@ -97,7 +97,7 @@ try {
 
 /* ------------------------------------------------------------ live site checks */
 async function live() {
-  const get = (p, init) => fetch(BASE + p, { redirect: "manual", ...init });
+  const get = async (p, init) => { for (let n = 0; ; n++) { try { return await fetch(BASE + p, { redirect: "manual", ...init }); } catch (e) { if (n >= 2) throw e; await new Promise((r) => setTimeout(r, 800)); } } };
   let home;
   try { home = await get("/"); } catch (e) { return check("live", `site reachable at ${BASE}`, false, String(e.message)); }
   check("live", "home page answers", home.status === 200, `HTTP ${home.status}`);
